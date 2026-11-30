@@ -1,5 +1,4 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { LineWithCIRibbon } from '../../ui/charts'
@@ -10,6 +9,9 @@ import { useRaceOptions } from '../shared/useRaceOptions'
 import { transform, toCsvRows } from './transform'
 import './queries'
 import type { TrackEvolutionRow } from './queries'
+import { fanDefaultRace, useIsFan } from '../../ui/fan'
+import TrackEvolutionFanView from './FanView'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 export default function TrackEvolutionPage() {
   const prov = useProvenance()
@@ -17,20 +19,17 @@ export default function TrackEvolutionPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const raceId = searchParams.get('race') ?? ''
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams)
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
 
+  // Fan view opens on the season's latest race (not written to the URL); Engineer view keeps the explicit choice.
+  const fan = useIsFan()
+  const effectiveRace = fanDefaultRace(raceId, raceOptions, fan)
+
   const { data, isLoading, error } = useQuery<TrackEvolutionRow[]>(
     'track-evolution.race',
-    { season, raceId: raceId || '' }
+    { season, raceId: effectiveRace || '' }
   )
 
   const result = data ? transform(data) : null
@@ -61,15 +60,23 @@ export default function TrackEvolutionPage() {
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={data ? toCsvRows(data) : undefined}
-      csvFilename={`track-evolution-${raceId || season}.csv`}
-      isLoading={isLoading}
+      csvFilename={`track-evolution-${effectiveRace || season}.csv`}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
-      isEmpty={!isLoading && !!raceId && result?.rubberPoints.length === 0}
+      isEmpty={(fan && !racesLoading && !raceOptions.length) || (!isLoading && !!effectiveRace && result?.rubberPoints.length === 0)}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>The main line is the steady change in lap times across the whole field during one race, after taking out fuel weight and tyre type. Above zero means slower than the race average, below zero faster. It is usually read as rubber building up on the track, but it does not measure rubber directly.</p>
+          <p>A second line shows the part of the remaining change that moves with track temperature.</p>
+          <p>There is one straight line per race, and it is never allowed to point slower. Where there are too few laps, nothing is shown. Wet laps are noted, and a lap with no weather reading is counted as neither wet nor dry.</p>
+        </div>
+      }
+      fanEmptyHint="Try another race or season. Some races have too few clean laps."
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
         <select
-          value={raceId}
+          value={effectiveRace}
           onChange={e =>
             setSearchParams(p => {
               e.target.value ? p.set('race', e.target.value) : p.delete('race')
@@ -88,11 +95,12 @@ export default function TrackEvolutionPage() {
         </select>
       </div>
 
-      {!raceId && (
+      {!raceId && !fan && (
         <p className="text-sm text-muted py-8 text-center">Select a race to view track evolution.</p>
       )}
 
-      {result && raceId && result.rubberPoints.length > 0 && (
+      {result && fan && effectiveRace && result.rubberPoints.length > 0 && <TrackEvolutionFanView result={result} />}
+      {result && !fan && raceId && result.rubberPoints.length > 0 && (
         <div className="flex flex-col gap-6">
           {circuitLabel && (
             <p className="text-xs text-muted uppercase tracking-wider font-mono">

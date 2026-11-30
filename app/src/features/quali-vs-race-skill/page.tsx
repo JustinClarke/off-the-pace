@@ -1,6 +1,8 @@
 import { useProvenance } from '../../data/provenance'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import QualiVsRaceChart from './QualiVsRaceChart'
+import { useIsFan } from '../../ui/fan'
+import QualiVsRaceFanView from './FanView'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
@@ -16,12 +18,13 @@ export default function QualiVsRacePage() {
     { season }
   )
 
+  const fan = useIsFan()
   const result = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Quali vs Race Skill"
-      hook="Does a driver extract more from the car over a single lap or across a full race? Residual skill measured separately in qualifying and race sessions reveals whether a driver is a one-lap specialist or a race-craft expert."
+      hook="Does a driver extract more from the car over a single lap or across a full race? Residual skill measured separately in qualifying and race sessions suggests whether a driver is a one-lap specialist or a race-craft expert."
       badges={[
         {
           label: 'What It Means',
@@ -44,8 +47,18 @@ export default function QualiVsRacePage() {
       isLoading={isLoading}
       error={error}
       isEmpty={result?.points.length === 0}
+      fanNotes={
+        <p>
+          For each driver this compares how the model rates their qualifying pace with how it rates their race pace, after
+          allowing for the car, tyres, fuel, traffic and conditions it can account for. It shows which day suits a driver
+          more than it suits the typical driver, not who is faster overall. A single flying lap counts on Saturday; tyre
+          management and racecraft over a distance show up on Sunday. These are estimates.
+        </p>
+      }
+      fanEmptyHint="Try another season. A driver needs at least 3 weekends to appear."
     >
-      {result && <QualiVsRaceChart result={result} />}
+      {result && fan && <QualiVsRaceFanView result={result} season={season} />}
+      {result && !fan && <QualiVsRaceChart result={result} />}
     </FeaturePage>
   )
 }

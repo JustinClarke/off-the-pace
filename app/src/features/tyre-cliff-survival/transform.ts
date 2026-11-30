@@ -1,13 +1,26 @@
 import type { CompoundProfileRow, StintSummaryRow } from './queries'
-import type { KMPoint, StintObservation } from '../../ui/charts/SurvivalCurve'
 import { cliffOnsetDisplay, isClassDefault } from '../shared/cliffEstimate'
 import type { CliffOnsetDisplay } from '../shared/cliffEstimate'
 
+/** One stint whose cliff status is known */
+export interface StintObservation {
+  /** Lap-in-stint at which the stint ended */
+  endLap: number
+  /** True if the stint ran past the expected cliff before it ended */
+  cliffed: boolean
+  /** Lap-in-stint of the first lap past the onset, when cliffed */
+  cliffLap?: number
+  /** Cumulative expected degradation (seconds) at stint end; null = unknown */
+  degradation_s: number | null
+  /** Driver code */
+  driver_id?: string
+}
+
 export interface SurvivalTransformResult {
-  /** Kaplan-Meier step function points */
-  kmCurve: KMPoint[]
-  /** Per-stint scatter overlay points */
+  /** Stints whose cliff status is known */
   stintObservations: StintObservation[]
+  /** Stints with no cliff reading: counted apart, never as "did not reach it" */
+  unknownStints: { endLap: number; driver_id?: string }[]
   /** Model fitted cliff onset lap (from dim_compounds_season) */
   cliffOnsetLap: number | null
   /** How to show the onset: one lap when measured, an IQR range (or label only) when class_default */
@@ -25,50 +38,6 @@ export interface SurvivalTransformResult {
   compound: string
   /** Number of actual stints in the selected race */
   actualStintCount: number
-}
-
-/**
- * Kaplan-Meier estimator for cliff-onset survival.
- *
- * Each stint contributes:
- *-An event at `stint_length` if `cliffed = true`
- *-A censored observation at `stint_length` if `cliffed = false`
- *
- * S(t) = product over all t_i <= t of (1-d_i / n_i)
- * where d_i = events at t_i, n_i = subjects at risk just before t_i.
- */
-export function computeKM(stints: StintSummaryRow[]): KMPoint[] {
-  if (!stints.length) return []
-
-  // Collect all unique event times (cliffed stints only)
-  const eventTimes = Array.from(
-    new Set(stints.filter(s => s.cliffed).map(s => s.stint_length))
-  ).sort((a, b) => a-b)
-
-  if (!eventTimes.length) {
-    // No events observed-survival stays at 1.0 across all observed lengths
-    const maxLap = Math.max(...stints.map(s => s.stint_length))
-    return [
-      { lap: 0, survival: 1 },
-      { lap: maxLap, survival: 1 },
-    ]
-  }
-
-  // Starting point
-  const points: KMPoint[] = [{ lap: 0, survival: 1 }]
-  let survival = 1.0
-
-  for (const t of eventTimes) {
-    // n_at_risk: stints that have not yet ended (cliffed or censored) before time t
-    const atRisk = stints.filter(s => s.stint_length >= t).length
-    const events = stints.filter(s => s.cliffed && s.stint_length === t).length
-
-    if (atRisk === 0) break
-    survival = survival * (1-events / atRisk)
-    points.push({ lap: t, survival: Math.max(0, survival) })
-  }
-
-  return points
 }
 
 /**
@@ -99,18 +68,20 @@ export function transform(
   stints: StintSummaryRow[],
   compound: string,
 ): SurvivalTransformResult {
-  const kmCurve = computeKM(stints)
-
-  const stintObservations: StintObservation[] = stints.map(s => ({
+  const stintObservations: StintObservation[] = stints.flatMap(s => s.cliffed === null ? [] : [{
     endLap: s.stint_length,
     cliffed: s.cliffed,
+    cliffLap: s.cliff_lap ?? undefined,
     degradation_s: s.degradation_s,
     driver_id: s.driver_id ?? undefined,
-  }))
+  }])
+  const unknownStints = stints
+    .filter(s => s.cliffed === null)
+    .map(s => ({ endLap: s.stint_length, driver_id: s.driver_id ?? undefined }))
 
   return {
-    kmCurve,
     stintObservations,
+    unknownStints,
     cliffOnsetLap: profile?.compound_cliff_onset_laps ?? null,
     cliffOnset: profile
       ? cliffOnsetDisplay(profile.compound_cliff_onset_laps, profile.onset_source, profile.onset_iqr_low, profile.onset_iqr_high)
@@ -126,11 +97,21 @@ export function transform(
 }
 
 export function toCsvRows(result: SurvivalTransformResult): Record<string, unknown>[] {
-  return result.stintObservations.map(s => ({
+  const known = result.stintObservations.map(s => ({
     driver_id: s.driver_id ?? '',
     end_lap: s.endLap,
-    cliffed: s.cliffed,
-    degradation_s: s.degradation_s.toFixed(4),
+    cliffed: s.cliffed as boolean | '',
+    cliff_lap: s.cliffLap ?? '',
+    degradation_s: s.degradation_s?.toFixed(4) ?? '',
     compound: result.compound,
   }))
+  const unknown = result.unknownStints.map(s => ({
+    driver_id: s.driver_id ?? '',
+    end_lap: s.endLap,
+    cliffed: '' as const,
+    cliff_lap: '',
+    degradation_s: '',
+    compound: result.compound,
+  }))
+  return [...known, ...unknown]
 }

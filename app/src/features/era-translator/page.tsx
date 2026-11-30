@@ -6,6 +6,8 @@ import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { transform, toCsvRows, ratingClass } from './transform'
 import './queries'
+import { useIsFan } from '../../ui/fan'
+import EraTranslatorFanView from './FanView'
 import type { EraTranslatorRow } from './queries'
 import { TechTooltip } from '../../ui/TechTooltip'
 
@@ -21,6 +23,7 @@ export default function EraTranslatorPage() {
     { season }
   )
 
+  const fan = useIsFan()
   const result = data ? transform(data) : null
 
   return (
@@ -49,8 +52,17 @@ export default function EraTranslatorPage() {
       isLoading={isLoading}
       error={error}
       isEmpty={result?.rows.length === 0}
+      fanEmptyHint="Try another season."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Each driver's season is shown as their typical gap, per lap, to their own teammate in the same car. Faster than the teammate is better.</p>
+          <p>A margin over a weak teammate and the same margin over a strong one are different achievements, so the number says as much about the teammate as the driver.</p>
+          <p>No adjustment is added for the 2022 rule change, because it affects both teammates alike. Drivers with fewer races are less certain and are pulled toward the season average; five races is the minimum.</p>
+        </div>
+      }
     >
-      {result && (
+      {result && fan && <EraTranslatorFanView result={result} season={season} />}
+      {result && !fan && (
         <RankedTable
           rows={result.rows}
           columns={[

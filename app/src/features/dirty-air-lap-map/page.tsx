@@ -1,5 +1,4 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { Heatmap } from '../../ui/charts'
@@ -7,9 +6,12 @@ import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
-import { transform, toCsvRows } from './transform'
+import { transform, toCsvRows, NO_READING_COLOR } from './transform'
 import './queries'
 import type { LapAirStateRow } from './queries'
+import { fanDefaultRace, useIsFan } from '../../ui/fan'
+import DirtyAirLapMapFanView from './FanView'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 const STATE_LEGEND = [
   { label: 'Free air',  color: 'rgba(255,255,255,0.15)' },
@@ -42,13 +44,13 @@ function AirTooltip({
           <p className="text-muted">
             State:{' '}
             <span className="text-[rgb(var(--color-text))] font-mono">
-              {stateLabels[row.air_state_dominant] ?? row.air_state_dominant}
+              {row.air_state_dominant == null ? 'unknown' : stateLabels[row.air_state_dominant] ?? row.air_state_dominant}
             </span>
           </p>
           <p className="text-muted">
             Thermal load:{' '}
             <span className="font-mono text-[rgb(var(--color-text))]">
-              {row.dirty_air_thermal_load_surface.toFixed(3)}
+              {row.dirty_air_thermal_load_surface != null ? row.dirty_air_thermal_load_surface.toFixed(3) : '—'}
             </span>
           </p>
           {row.gap_ahead_min_s != null && (
@@ -71,20 +73,17 @@ export default function DirtyAirLapMapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const raceId = searchParams.get('race') ?? ''
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams)
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
 
+  // Fan view opens on the season's latest race (not written to the URL); Engineer view keeps the explicit choice.
+  const fan = useIsFan()
+  const effectiveRace = fanDefaultRace(raceId, raceOptions, fan)
+
   const { data, isLoading, error } = useQuery<LapAirStateRow[]>(
     'dirty-air-lap-map.race',
-    { season, raceId: raceId || '' }
+    { season, raceId: effectiveRace || '' }
   )
 
   const heatmap = data ? transform(data) : null
@@ -111,15 +110,23 @@ export default function DirtyAirLapMapPage() {
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={data ? toCsvRows(data) : undefined}
-      csvFilename={`lap-air-map-${raceId || season}.csv`}
-      isLoading={isLoading}
+      csvFilename={`lap-air-map-${effectiveRace || season}.csv`}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
-      isEmpty={!isLoading && !!raceId && heatmap?.cells.length === 0}
+      isEmpty={(fan && !racesLoading && !raceOptions.length) || (!isLoading && !!effectiveRace && heatmap?.cells.length === 0)}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Orange squares are laps in dirty air: close behind another car, in rough air that reduces grip and can overheat the tyres. Green is a slipstream (a tow on a straight). Yellow is a queue of cars with the overtaking flap, known as DRS, open.</p>
+          <p>A driver stuck in dirty air for many laps pays for it in pace and tyre life. The map helps separate how fast a car was from the traffic it was in, which can explain why a set of tyres wore out sooner than expected.</p>
+          <p>The gaps are estimated from car data, so treat single squares with care. The closest gap shown for a lap is timed from when the two cars passed the same spot.</p>
+        </div>
+      }
+      fanEmptyHint="Try another race or season. Some races have no usable laps."
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
         <select
-          value={raceId}
+          value={effectiveRace}
           onChange={e =>
             setSearchParams(p => {
               e.target.value ? p.set('race', e.target.value) : p.delete('race')
@@ -138,7 +145,8 @@ export default function DirtyAirLapMapPage() {
         </select>
       </div>
 
-      {heatmap && heatmap.cells.length > 0 && (
+      {data && fan && heatmap && heatmap.cells.length > 0 && <DirtyAirLapMapFanView rows={data} />}
+      {heatmap && !fan && heatmap.cells.length > 0 && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
           <h2 className="text-sm font-semibold tracking-tight mb-1">
             Per-lap air state by driver
@@ -150,7 +158,10 @@ export default function DirtyAirLapMapPage() {
 
           {/* Legend */}
           <div className="flex flex-wrap gap-3 mb-4">
-            {STATE_LEGEND.map(s => (
+            {[
+              ...STATE_LEGEND,
+              ...(data?.some(r => r.air_state_dominant == null) ? [{ label: 'Unknown (no reading)', color: NO_READING_COLOR }] : []),
+            ].map(s => (
               <div key={s.label} className="flex items-center gap-1.5 text-xs text-muted">
                 <div
                   className="w-3 h-3 rounded-sm border border-white/10"
@@ -181,7 +192,7 @@ export default function DirtyAirLapMapPage() {
         </section>
       )}
 
-      {!raceId && !isLoading && (
+      {!raceId && !isLoading && !fan && (
         <p className="text-sm text-muted py-4">Select a race to view the lap air map.</p>
       )}
     </FeaturePage>

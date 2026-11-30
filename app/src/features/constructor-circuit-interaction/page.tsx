@@ -1,6 +1,8 @@
 import { useProvenance } from '../../data/provenance'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { Heatmap } from '../../ui/charts'
+import { useIsFan } from '../../ui/fan'
+import CircuitInteractionFanView from './FanView'
 import type { HeatmapCell } from '../../ui/charts'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
@@ -45,12 +47,13 @@ export default function ConstructorCircuitInteractionPage() {
     undefined
   )
 
+  const fan = useIsFan()
   const heatmap = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Circuit × Constructor"
-      hook="Some constructors are systematically faster at specific circuits beyond their season-average coefficient Ferrari at Monza, Red Bull at high-altitude venues. This heatmap surfaces those persistent circuit bonuses and penalties."
+      hook="How much faster or slower is each constructor at a circuit than its own season average? This heatmap shows those circuit bonuses and penalties."
       badges={[
         {
           label: 'What It Means',
@@ -58,7 +61,7 @@ export default function ConstructorCircuitInteractionPage() {
         },
         {
           label: 'Why It Matters',
-          content: 'Circuit interaction terms explain why race weekend predictions based purely on season pace can be systematically wrong at certain venues. A constructor with a strong Monza interaction will outperform expectations every year they bring their usual low-drag package.',
+          content: 'Circuit interaction terms show where a prediction based purely on season pace has been off in one direction: a constructor with a green value at a venue has done better there than its season form suggests.',
         },
         {
           label: "How It's Calculated",
@@ -73,8 +76,18 @@ export default function ConstructorCircuitInteractionPage() {
       isLoading={isLoading}
       error={error}
       isEmpty={!isLoading && heatmap?.cells.length === 0}
+      fanNotes={
+        <p>
+          Pick a team to see the tracks where its car tends to be quicker or slower than the team's own usual form. This
+          is a model estimate, separate from how fast the car is in general, so it does not say which team is quickest at
+          a track. Figures with few earlier visits are pulled toward zero, and a track appears after at least 2 races
+          there. Several seasons are averaged together.
+        </p>
+      }
+      fanEmptyHint="A track appears once a team has raced there at least twice."
     >
-      {heatmap && heatmap.cells.length > 0 && (
+      {data && heatmap && heatmap.cells.length > 0 && fan && <CircuitInteractionFanView rows={data} />}
+      {heatmap && heatmap.cells.length > 0 && !fan && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
           <h2 className="text-sm font-semibold tracking-tight mb-1">
             Constructor × Circuit pace bonus/penalty

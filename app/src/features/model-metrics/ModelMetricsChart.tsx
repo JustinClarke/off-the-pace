@@ -5,6 +5,7 @@ import type { ModelMetricsResult, ModelSummaryRow } from './transform'
 import {
   metricDirectionLabel, modelBeatsBaselineDescription, attainableLabel, intervalLabel,
 } from './transform'
+import { metricsCaveats } from './fanTakeaway'
 
 const COLOR_BEAT = '#34d399'   // emerald-400
 const COLOR_MISS = '#f87171'   // red-400
@@ -24,7 +25,7 @@ function modelLabel(name: string): string {
 }
 
 // ------- Beats-Baseline bar grid -------
-function BaselineGrid({ models }: { models: ModelSummaryRow[] }) {
+function BaselineGrid({ models, season }: { models: ModelSummaryRow[]; season: number }) {
   const data = models.map(m => {
     const dir = metricDirectionLabel(m.headline_metric)
     const improvement = dir === 'lower'
@@ -43,7 +44,7 @@ function BaselineGrid({ models }: { models: ModelSummaryRow[] }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text))]">Model vs Baseline</h3>
-      <p className="text-xs text-muted">All five models beat their per-cohort baseline on the 2024 CV fold. Bar = % improvement over baseline.</p>
+      <p className="text-xs text-muted">All five models beat their per-cohort baseline on the {season} CV fold. Bar = % improvement over baseline.</p>
       <p className="text-xs text-muted/80">
         Beating a baseline is only half a claim. Each card below also carries the interval on that
         margin  a paired t over the season folds, since laps inside one stint are not independent
@@ -242,13 +243,12 @@ function ClaimsInsideNoise({ claims, total }: { claims: string[]; total: number 
 }
 
 // ------- Limitations -------
-function LimitationsSection({ limitations }: { limitations: string[] }) {
-  if (!limitations.length) return null
+function LimitationsSection({ caveats }: { caveats: string[] }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text))]">Limitations & Caveats</h3>
       <ul className="text-xs text-muted list-disc pl-4 flex flex-col gap-1">
-        {limitations.map((l, i) => <li key={i}>{l}</li>)}
+        {caveats.map((c) => <li key={c}>{c}</li>)}
       </ul>
     </div>
   )
@@ -258,12 +258,12 @@ function LimitationsSection({ limitations }: { limitations: string[] }) {
 export default function ModelMetricsChart({ result }: { result: ModelMetricsResult }) {
   return (
     <div className="flex flex-col gap-8">
-      <BaselineGrid models={result.models} />
+      <BaselineGrid models={result.models} season={result.evaluation_season} />
       <ImportanceSection importance={result.importance} />
       <CalibrationSection cal={result.calibration} />
       <CohortTable cohorts={result.cohorts} />
       <ClaimsInsideNoise claims={result.claimsInsideNoise} total={result.models.length} />
-      <LimitationsSection limitations={result.limitations} />
+      <LimitationsSection caveats={metricsCaveats(result)} />
     </div>
   )
 }

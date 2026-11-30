@@ -3,11 +3,16 @@ import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { RaceChart, SeasonChart } from './HiddenPerformanceChart'
+import { ChoiceChips, useIsFan } from '../../ui/fan'
+import { HiddenRaceFanView, HiddenSeasonFanView } from './FanView'
+import HiddenFanNotes from './fanNotes'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { transform, seasonTransform, toCsvRows, toSeasonCsvRows } from './transform'
 import './queries'
+import { TryChips } from '../shared/tryChips'
+import { defaultTeam, pickTeamChips } from '../shared/tryOptions'
 
 type View = 'race' | 'season'
 
@@ -89,8 +94,9 @@ function MinRacesSelect({ value, onChange }: { value: number; onChange: (v: numb
 export default function HiddenPerformancePage() {
   const prov = useProvenance()
   const { season } = useFilters()
+  const fan = useIsFan()
   const [searchParams, setSearchParams] = useSearchParams()
-  const hostConstructorId = searchParams.get('constructor') ?? ''
+  const urlConstructorId = searchParams.get('constructor') ?? ''
   const [view, setView] = useState<View>('race')
   const [minRaces, setMinRaces] = useState(3)
 
@@ -115,6 +121,9 @@ export default function HiddenPerformancePage() {
     label: c.host_constructor_id,
   }))
 
+  // An explicit ?constructor wins; otherwise open on a well-known team in this season's list (not written to the URL).
+  const hostConstructorId = urlConstructorId || defaultTeam(constructorOptions)
+  const chips = pickTeamChips(constructorOptions, 3, String(season))
   const ready = Boolean(hostConstructorId)
 
   const { data: raceData, isLoading: raceLoading, error: raceError } = useQuery<Parameters<typeof transform>[0]>(
@@ -160,6 +169,8 @@ export default function HiddenPerformancePage() {
       ]}
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
+      fanNotes={<HiddenFanNotes />}
+      fanEmptyHint="Try another team or season."
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={csvRows}
       csvFilename={`hidden-performance-${season}-${hostConstructorId || 'all'}-${view}.csv`}
@@ -167,6 +178,7 @@ export default function HiddenPerformancePage() {
       error={error}
       isEmpty={isEmpty}
     >
+      <TryChips chips={chips} value={hostConstructorId} onSelect={setConstructor} />
       <div className="flex flex-wrap items-end gap-4 mb-6">
         <Select
           label="Host constructor"
@@ -175,16 +187,29 @@ export default function HiddenPerformancePage() {
           options={constructorOptions}
           disabled={consLoading}
         />
-        <ViewToggle view={view} onChange={setView} />
+        {!fan && <ViewToggle view={view} onChange={setView} />}
+        {fan && (
+          <ChoiceChips<View>
+            label="Show"
+            value={view}
+            onChange={setView}
+            options={[{ value: 'race', label: 'Single drives' }, { value: 'season', label: 'Whole season' }]}
+          />
+        )}
         {view === 'season' && (
           <MinRacesSelect value={minRaces} onChange={setMinRaces} />
         )}
       </div>
-      {!ready && (
+      {!ready && !fan && (
         <p className="text-sm text-muted py-6">Select a host constructor above to see under-rewarded drives.</p>
       )}
-      {ready && view === 'race' && raceEntries.length > 0 && <RaceChart data={raceEntries} />}
-      {ready && view === 'season' && seasonEntries.length > 0 && <SeasonChart data={seasonEntries} />}
+      {!ready && fan && (
+        <p className="py-6 text-[15px] text-muted">{consLoading ? 'Loading the teams for this season.' : 'No team cars to compare for this season. Try another season.'}</p>
+      )}
+      {ready && fan && view === 'race' && raceEntries.length > 0 && <HiddenRaceFanView data={raceEntries} season={season} constructorId={hostConstructorId} />}
+      {ready && fan && view === 'season' && seasonEntries.length > 0 && <HiddenSeasonFanView data={seasonEntries} season={season} constructorId={hostConstructorId} />}
+      {ready && !fan && view === 'race' && raceEntries.length > 0 && <RaceChart data={raceEntries} />}
+      {ready && !fan && view === 'season' && seasonEntries.length > 0 && <SeasonChart data={seasonEntries} />}
     </FeaturePage>
   )
 }

@@ -11,6 +11,7 @@ import {
   Cell,
   TooltipContentProps,
 } from 'recharts'
+import { FAVOURITE_COLOR } from '../favourite'
 
 export interface ScatterPoint {
   x: number
@@ -43,6 +44,8 @@ export interface ScatterProps {
   legend?: Array<{ label: string; color: string }>
   /** Labelled grid below the chart (e.g. driver legend) */
   footnote?: ReactNode
+  /** True for a point (by its label) to mark as "your driver": larger dot, gold ring, and a label. */
+  isHighlighted?: (label: string) => boolean
 }
 
 const GRID = 'rgba(255,255,255,0.05)'
@@ -88,7 +91,10 @@ export default function Scatter({
   renderTooltip,
   legend,
   footnote,
+  isHighlighted,
 }: ScatterProps) {
+  // Many rows can share the favourite's label (one per team change); label only when it stays readable.
+  const favCount = isHighlighted ? data.filter(p => isHighlighted(p.label)).length : 0
   return (
     <div className="w-full">
       {legend && legend.length > 0 && (
@@ -149,6 +155,21 @@ export default function Scatter({
               <Cell key={i} fill={p.color ?? defaultColor} fillOpacity={0.85} />
             ))}
           </RechartsScatter>
+          {isHighlighted && (
+            // Drawn after the main series so the favourite sits on top of any overlapping dots.
+            <RechartsScatter
+              data={data.filter(p => isHighlighted(p.label))}
+              isAnimationActive={false}
+              legendType="none"
+              shape={(props: any) => (
+                <g data-favourite="true">
+                  <circle cx={props.cx} cy={props.cy} r={9} fill="none" stroke={FAVOURITE_COLOR} strokeWidth={2.5} />
+                  <circle cx={props.cx} cy={props.cy} r={4.5} fill={props.payload?.color ?? defaultColor} stroke={FAVOURITE_COLOR} strokeWidth={1.5} />
+                  {favCount <= 3 && <text x={props.cx + 13} y={props.cy + 4} fontSize={11} fontWeight={700} fill={FAVOURITE_COLOR}>{props.payload?.label}</text>}
+                </g>
+              )}
+            />
+          )}
         </ScatterChart>
       </ResponsiveContainer>
 

@@ -1,18 +1,24 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
-import TyreCliffSurvivalChart from './TyreCliffSurvivalChart'
+import TyreCliffCounts from './TyreCliffCounts'
+import SurvivalFanView from './FanView'
+import { FAN_CHIPS } from './fanChips'
+import { FanEmpty, useIsFan } from '../../ui/fan'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
+import { TryChips } from '../shared/tryChips'
+import { latestOption, pickChips } from '../shared/tryOptions'
 import { transform, toCsvRows, findProfile } from './transform'
 
 import { TechTooltip } from '../../ui/TechTooltip'
 import { BORROWED_ESTIMATE_LABEL, CLIFF_ESTIMATE_LABEL, UNKNOWN_SOURCE_LABEL, cliffOnsetDisplay, formatOnsetRange, paramNoteLabel, paramSourceNote } from '../shared/cliffEstimate'
 import './queries'
 import type { RaceCompoundRow, CompoundProfileRow, StintSummaryRow } from './queries'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 function Select({
   label,
@@ -49,25 +55,32 @@ function Select({
   )
 }
 
+const FAN_NOTES = (
+  <div className="flex flex-col gap-2">
+    <p>
+      The tyre “cliff” is the point where a worn tyre starts losing pace much faster. A tyre model, fitted on past stints,
+      says at what age to expect it. This page shows which stints in one race ran past that age.
+    </p>
+    <p>
+      Teams often stop before the cliff, or for other reasons, so a short stint does not show how long the tyre would have
+      lasted. Wet-weather laps and unusual laps are left out. All of this is an estimate.
+    </p>
+  </div>
+)
+
 export default function TyreCliffSurvivalPage() {
   const prov = useProvenance()
   const { season } = useFilters()
   const [searchParams, setSearchParams] = useSearchParams()
+  const fan = useIsFan()
 
-  const raceId = searchParams.get('race_id') ?? ''
-  const compound = searchParams.get('compound') ?? ''
+  const urlRaceId = searchParams.get('race_id') ?? ''
+  const urlCompound = searchParams.get('compound') ?? ''
 
   const setParam = (key: string, value: string) =>
     setSearchParams(p => { value ? p.set(key, value) : p.delete(key); return p }, { replace: true })
 
-  // Clear the race and compound when the season changes, not on mount, so a deep link survives load
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race_id'); p.delete('compound'); return p }, { replace: true })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams, 'race_id', ['compound'])
 
   // Load available race x compound combinations for this season
   const { data: raceCompounds, isLoading: rcLoading } = useQuery<RaceCompoundRow[]>(
@@ -75,12 +88,16 @@ export default function TyreCliffSurvivalPage() {
     { season }
   )
 
-  const { raceOptions: allRaceOptions } = useRaceOptions(season)
+  const { raceOptions: allRaceOptions, isLoading: allRacesLoading } = useRaceOptions(season)
   const raceOptions = useMemo(() => {
     if (!raceCompounds) return []
     const available = new Set(raceCompounds.map(r => r.race_id))
     return allRaceOptions.filter(o => available.has(o.value))
   }, [raceCompounds, allRaceOptions])
+
+  // An explicit ?race_id wins; otherwise open on the season's most recent race with stints (not written to the URL).
+  const raceId = urlRaceId || latestOption(raceOptions)
+  const chips = useMemo(() => pickChips(raceOptions, 3, String(season)), [raceOptions, season])
 
   const compoundOptions = useMemo(() => {
     if (!raceCompounds || !raceId) return []
@@ -88,6 +105,9 @@ export default function TyreCliffSurvivalPage() {
       .filter(r => r.race_id === raceId)
       .map(r => ({ value: r.compound, label: r.compound }))
   }, [raceCompounds, raceId])
+
+  // Same rule for the compound: the URL wins, else MEDIUM when the race ran it, else the first listed.
+  const compound = urlCompound || (compoundOptions.find(o => o.value === 'MEDIUM') ?? compoundOptions[0])?.value || ''
 
   // Load compound profile (model fit parameters) for this race x compound
   const { data: profiles } = useQuery<CompoundProfileRow[]>(
@@ -129,37 +149,47 @@ export default function TyreCliffSurvivalPage() {
     ? `tyre-survival-${raceId}-${compound.toLowerCase()}-${season}.csv`
     : `tyre-survival-${season}.csv`
 
+  const tryChips = (
+    <TryChips
+      chips={chips}
+      value={raceId}
+      onSelect={v => setSearchParams(p => { p.set('race_id', v); p.delete('compound'); return p }, { replace: true })}
+    />
+  )
+
   return (
     <FeaturePage
       title="When Do the Tyres Die?"
-      hook="How many laps before the rubber falls off the cliff? A survival curve built from every stint at this circuit tells you and shows you which strategies were gambling."
+      hook="How many stints ran past the tyre age where the model expects the cliff? Counts for one race and one compound."
       badges={[
         {
           label: 'What It Means',
-          content: 'If S(t) = 60% at lap 18, it means 60% of comparable stints survived past lap 18 without a cliff. A strategy call at lap 18 is a 40% gamble.',
+          content: 'If 7 of 10 stints ran past the cliff, 7 stayed out beyond the tyre age where the model expects the sharp loss of pace. It does not measure what happened to their lap times.',
         },
         {
           label: 'Why It Matters',
-          content: 'Kaplan-Meier handles censored observations correctly stints that pitted before cliffing are not failures, they tell us the cliff had not happened yet. Naive averages ignore this and underestimate cliff risk.',
+          content: 'Teams often stop before the cliff, or for other reasons, so a stint that ended first does not show how long the tyre would have lasted.',
         },
         {
           label: "How It's Calculated",
-          content: 'Source: fct_cliff_prediction_features (per-lap cliff onset flag per stint) joined with dim_compounds_season (fit parameters). KM computed in-browser from the observed stint events. Rain laps and anomaly-flagged laps excluded.',
+          content: 'Source: fct_cliff_prediction_features (per-lap flag for tyre age past the onset) and dim_compounds_season (model parameters). Stints are counted in the browser. Rain laps and anomaly-flagged laps excluded.',
         },
       ]}
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
       provenance={{
         dataWindow: profile?.data_window ?? prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion,
-        nObs: result?.actualStintCount,
+        nObs: result?.stintObservations.length,
         fitDate: profile?.fit_date ?? undefined,
       }}
       csvRows={result ? toCsvRows(result) : undefined}
       csvFilename={csvFilename}
-      isLoading={stintsLoading && ready}
+      isLoading={(stintsLoading && ready) || (fan && (rcLoading || allRacesLoading))}
       error={error}
-      isEmpty={ready && result?.stintObservations.length === 0}
+      isEmpty={!fan && ready && result?.actualStintCount === 0}
+      fanNotes={FAN_NOTES}
     >
+      {fan ? <div className={FAN_CHIPS}>{tryChips}</div> : tryChips}
       <div className="flex flex-wrap gap-4 mb-6">
         <Select
           label="Race"
@@ -180,11 +210,11 @@ export default function TyreCliffSurvivalPage() {
           options={compoundOptions}
           disabled={rcLoading || !raceId}
         />
-        {profile && (
+        {profile && !fan && (
           <div className="flex items-end gap-4 text-xs text-muted">
             <TechTooltip content={onsetDisplay?.kind === 'estimate'
               ? 'No stints to fit at this track: the range is the middle half (25th-75th percentile) of measured onsets for this compound at other tracks and seasons'
-              : 'The lap when degradation begins accelerating rapidly (Kaplan-Meier survival baseline)'}>
+              : 'The tyre age at which the tyre model expects the loss of pace to start accelerating'}>
               <span className="cursor-help">Model onset: {onsetDisplay?.kind === 'estimate'
                 ? <>{onsetDisplay.range && <span className="font-mono text-[rgb(var(--color-text))]">{formatOnsetRange(onsetDisplay.range)} </span>}<span className="italic">({CLIFF_ESTIMATE_LABEL})</span></>
                 : <><span className="font-mono text-[rgb(var(--color-text))]">lap {profile.compound_cliff_onset_laps}</span>{onsetDisplay?.kind === 'measured' && onsetDisplay.borrowed && <span className="italic"> ({BORROWED_ESTIMATE_LABEL})</span>}{onsetDisplay?.kind === 'measured' && onsetDisplay.unknown && <span className="italic"> ({UNKNOWN_SOURCE_LABEL})</span>}</>}</span>
@@ -199,10 +229,20 @@ export default function TyreCliffSurvivalPage() {
         )}
       </div>
 
-      {!ready && (
-        <p className="text-sm text-muted py-6">Select a race and compound above to see the survival profile.</p>
+      {!ready && !fan && (
+        <p className="text-sm text-muted py-6">Select a race and compound above to see the stint counts.</p>
       )}
-      {result && <TyreCliffSurvivalChart result={result} />}
+      {!ready && fan && <FanEmpty hint="Try another race or season." />}
+      {result && fan && (
+        <SurvivalFanView
+          result={result}
+          profile={profile}
+          raceId={raceId}
+          season={season}
+          compounds={compoundOptions.map(o => o.value)}
+        />
+      )}
+      {result && !fan && <TyreCliffCounts result={result} />}
     </FeaturePage>
   )
 }

@@ -1,6 +1,7 @@
 import { useProvenance } from '../../data/provenance'
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useFavouriteDriver, pickDriver } from '../../state/favouriteDriver'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { Waterfall } from '../../ui/charts'
 import { methodologyContent, methodologyHref } from './methodology'
@@ -8,28 +9,35 @@ import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
 import { transform, toCsvRows } from './transform'
+import { FanEmpty, fanDefaultRace, useDriverNames, useIsFan } from '../../ui/fan'
+import RaceLostFanView from './FanView'
+import { fanRaceDriver } from './fanTakeaway'
+import type { FinishRow, WinnerGapRow } from './fanQueries'
+import './fanQueries'
 import './queries'
 import type { RaceLostRow } from './queries'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 export default function RaceLostPage() {
   const prov = useProvenance()
   const { season } = useFilters()
+  const { favourite } = useFavouriteDriver()
   const [searchParams, setSearchParams] = useSearchParams()
   const raceId = searchParams.get('race') ?? ''
   // A card link can preselect the driver with ?driver=LEC (AX-03); anything else is ignored.
-  const [driverId, setDriverId] = useState<string>(() => {
+  const [pickedDriver, setDriverId] = useState<string>(() => {
     const d = searchParams.get('driver') ?? ''
     return /^[A-Z]{3}$/.test(d) ? d : ''
   })
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
+  useDropStaleRace(season, setSearchParams)
+
+  // A new season also resets the choices made within the old one.
   const prevSeason = useRef(season)
   useEffect(() => {
     if (prevSeason.current === season) return
     prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
     setDriverId('')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [season])
 
   // Reset the driver when the race changes, not on mount, so a linked driver survives load.
@@ -41,22 +49,51 @@ export default function RaceLostPage() {
   }, [raceId])
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
+  // Fan view opens on the season's latest race; Engineer view keeps the explicit choice. Never written to the URL.
+  const fan = useIsFan()
+  const names = useDriverNames()
+  const effectiveRace = fanDefaultRace(raceId, raceOptions, fan)
 
   const { data: driverList, isLoading: driversLoading } = useQuery<{ driver_id: string }[]>(
     'race-lost.drivers',
-    { season, raceId: raceId || '' }
+    { season, raceId: effectiveRace || '' }
   )
+
+  const { data: finishData, isLoading: finishLoading } = useQuery<FinishRow[]>(
+    'race-lost.fan-finish',
+    { season, raceId: effectiveRace },
+    { enabled: fan && !!effectiveRace }
+  )
+  const finish = finishData ?? []
+
+  // Explicit pick (or ?driver=) wins; else your driver when they raced here. Never written to the URL.
+  // Fan view then falls back to the runner-up, so it never opens without a driver.
+  const available = (driverList ?? []).map(d => d.driver_id)
+  const driverId = fan
+    ? fanRaceDriver({ picked: pickedDriver, favourite, available, finish, finishPending: finishLoading })
+    : pickDriver(pickedDriver, favourite, available, '') ?? ''
 
   const { data, isLoading, error } = useQuery<RaceLostRow[]>(
     'race-lost.driver',
-    { season, raceId: raceId || '', driverId: driverId || '' }
+    { season, raceId: effectiveRace || '', driverId: driverId || '' }
+  )
+  const { data: gapData, isLoading: gapLoading } = useQuery<WinnerGapRow[]>(
+    'race-lost.fan-winner-gap',
+    { season, raceId: effectiveRace, driverId },
+    { enabled: fan && !!effectiveRace && !!driverId }
   )
 
   const row = data?.[0] ?? null
   const result = row && driverId ? transform(row) : null
-  const circuitLabel = raceId
-    ? raceOptions.find(r => r.value === raceId)?.label ?? raceId
+  const circuitLabel = effectiveRace
+    ? raceOptions.find(r => r.value === effectiveRace)?.label ?? effectiveRace
     : null
+  const fanLoading = fan && (racesLoading || driversLoading || finishLoading || gapLoading)
+  // Fan view lists drivers by name, in finishing order.
+  const place = (code: string) => finish.find(f => f.driver_id === code)?.finish_position ?? 99
+  const driverOptions = fan
+    ? [...(driverList ?? [])].sort((a, b) => place(a.driver_id) - place(b.driver_id))
+    : driverList ?? []
 
   return (
     <FeaturePage
@@ -69,7 +106,7 @@ export default function RaceLostPage() {
         },
         {
           label: 'Why It Matters',
-          content: 'A per-lap average hides compounding effects. If a driver ran in dirty air for 20 consecutive laps, the cumulative tax can dwarf their skill advantage. This view reveals which factor actually determined the race result especially useful for mid-field battles.',
+          content: 'A per-lap average hides compounding effects. If a driver ran in dirty air for 20 consecutive laps, the cumulative tax can dwarf their skill advantage. This view indicates which factor mattered most in the race result especially useful for mid-field battles.',
         },
         {
           label: "How It's Calculated",
@@ -80,17 +117,25 @@ export default function RaceLostPage() {
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={row && driverId ? toCsvRows(driverId, row) : undefined}
-      csvFilename={`race-lost-${raceId}-${driverId}.csv`}
-      isLoading={isLoading}
+      csvFilename={`race-lost-${effectiveRace}-${driverId}.csv`}
+      isLoading={isLoading || fanLoading}
       error={error}
       isEmpty={!isLoading && !!raceId && !!driverId && !row}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>A model's estimate of where a driver's race time went: fuel, tyres, car, dirty air, driver and track noise, in seconds.</p>
+          <p>Where possible the page compares the driver with the race winner, lap for lap. The driver's own totals are measured against the field's typical pace each lap, where "driver" is what is left after the other parts are taken out.</p>
+          <p>Safety car laps and major one-off slow laps are left out. Small per-lap effects add up over a race. This shows which part is largest in the model, not what settled the result.</p>
+        </div>
+      }
+      fanEmptyHint="Try another race or driver."
     >
       {/* Controls */}
       <div className="flex flex-wrap gap-6 mb-6">
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
           <select
-            value={raceId}
+            value={effectiveRace}
             onChange={e =>
               setSearchParams(p => {
                 e.target.value ? p.set('race', e.target.value) : p.delete('race')
@@ -109,34 +154,44 @@ export default function RaceLostPage() {
           </select>
         </div>
 
-        {raceId && (
+        {effectiveRace && (
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted uppercase tracking-wider">Driver</label>
             <select
               value={driverId}
               onChange={e => setDriverId(e.target.value)}
-              disabled={driversLoading || !raceId}
+              disabled={driversLoading || !effectiveRace}
               className="bg-surface border border-border rounded px-3 py-1.5 text-sm font-mono
                          text-[rgb(var(--color-text))] focus:outline-none focus:ring-1 focus:ring-accent
                          disabled:opacity-40 cursor-pointer min-w-[160px]"
             >
               <option value="">  select a driver  </option>
-              {(driverList ?? []).map(d => (
-                <option key={d.driver_id} value={d.driver_id}>{d.driver_id}</option>
+              {driverOptions.map(d => (
+                <option key={d.driver_id} value={d.driver_id}>{favourite === d.driver_id ? '★ ' : ''}{fan ? names.full(d.driver_id) : d.driver_id}</option>
               ))}
             </select>
           </div>
         )}
       </div>
 
-      {!raceId && (
+      {!fan && !raceId && (
         <p className="text-sm text-muted py-8 text-center">Select a race to begin.</p>
       )}
-      {raceId && !driverId && (
+      {!fan && raceId && !driverId && (
         <p className="text-sm text-muted py-8 text-center">Select a driver to view their race decomposition.</p>
       )}
 
-      {result && (
+      {fan && !result && <FanEmpty hint="Pick another race from the list above." />}
+      {result && fan && (
+        <RaceLostFanView
+          driverId={driverId}
+          result={result}
+          finish={finish}
+          gap={gapData?.[0] ?? null}
+          circuit={circuitLabel ? `${circuitLabel}, ${season}` : String(season)}
+        />
+      )}
+      {result && !fan && (
         <div className="flex flex-col gap-4">
           {circuitLabel && (
             <p className="text-xs text-muted uppercase tracking-wider font-mono">

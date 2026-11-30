@@ -6,7 +6,8 @@ export interface PitGanttRow {
   driver_id: string
   constructor_id: string
   stint_number: number
-  compound: string
+  /** NULL where the stint's tyre was not recorded. */
+  compound: string | null
   start_lap: number
   end_lap: number
   stint_length_laps: number
@@ -25,7 +26,8 @@ export interface PitGanttRow {
 }
 
 export interface RaceSummaryRow {
-  total_laps: number
+  /** NULL when the race has no valid lap. */
+  total_laps: number | null
   driver_count: number
 }
 

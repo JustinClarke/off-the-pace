@@ -7,7 +7,8 @@ export interface PageMeta {
 const BASE = 'Off The Pace'
 
 export const pageMeta: Record<string, PageMeta> = {
-  '/': { title: BASE, description: 'F1 causal lap time decomposition and performance analysis.' },
+  '/': { title: BASE, description: 'An F1 data pipeline wired to an AI assistant: ask about 2018-2025 and get answers grounded in the data, with every number linked to its source.' },
+  '/how-it-works': { title: `How it works · ${BASE}`, description: 'How the F1 data pipeline feeds the AI assistant, with an example answer and the data cards behind it.' },
   '/ghost-car': { title: `Ghost Car · ${BASE}`, description: 'What would a reference constructor have scored with each driver?' },
   '/ghost-car/standings': { title: `Ghost Car Standings · ${BASE}`, description: 'Driver track record at a circuit in equal machinery, by regulation era.' },
   '/ghost-car/lap-chart': { title: `Ghost Car Lap Chart · ${BASE}`, description: 'Lap-by-lap actual vs predicted pace.' },
@@ -17,7 +18,7 @@ export const pageMeta: Record<string, PageMeta> = {
   '/lap-decomposition/waterfall': { title: `Waterfall · ${BASE}`, description: 'Seven-term lap time decomposition waterfall.' },
   '/lap-decomposition/race-lost': { title: `Race Lost · ${BASE}`, description: 'Six-bucket gap decomposition.' },
   '/tyre-strategy': { title: `Tyre Strategy · ${BASE}`, description: 'Degradation and survival modelling.' },
-  '/tyre-strategy/survival': { title: `Survival Profile · ${BASE}`, description: 'Kaplan-Meier tyre cliff profiles.' },
+  '/tyre-strategy/survival': { title: `Survival Profile · ${BASE}`, description: 'Stint counts against the expected tyre cliff.' },
   '/tyre-strategy/degradation': { title: `Degradation Timeline · ${BASE}`, description: 'Pace vs expected degradation.' },
   '/tyre-strategy/recovery': { title: `Tyre Recovery Forecast · ${BASE}`, description: 'Post-cliff recovery probability by compound.' },
   '/tyre-strategy/pit-gantt': { title: `Pit Gantt · ${BASE}`, description: 'Strategy Gantt and pit optimizer.' },
@@ -25,6 +26,7 @@ export const pageMeta: Record<string, PageMeta> = {
   '/aerodynamics/dirty-air': { title: `Dirty Air · ${BASE}`, description: 'Dirty air cost leaderboard.' },
   '/aero/dirty-air': { title: `Dirty Air · ${BASE}`, description: 'Dirty air cost leaderboard.' },
   '/aerodynamics/lap-map': { title: `Lap Air Map · ${BASE}`, description: 'Per-lap air state timeline.' },
+  '/race-craft': { title: `Race Craft · ${BASE}`, description: 'Safety cars, virtual safety cars and red flags, race by race.' },
   '/drivers': { title: `Drivers · ${BASE}`, description: 'Driver ratings and analysis.' },
   '/constructors': { title: `Constructors · ${BASE}`, description: 'Structural pace and circuit interaction.' },
   '/deep-dives': { title: `Deep Dives · ${BASE}`, description: 'Sector and telemetry decomposition.' },

@@ -4,8 +4,9 @@ import { registerParquet } from '../../data/duckdb/register'
 
 export interface FieldPaceRow {
   lap_number: number
-  field_pace_smoothed_s: number
-  field_pace_trimmed_mean_s: number
+  /** NULL on laps with no value (too few usable lap times, or a safety car lap). */
+  field_pace_smoothed_s: number | null
+  field_pace_trimmed_mean_s: number | null
   eligible_lap_count: number
   low_sample_flag: boolean
 }

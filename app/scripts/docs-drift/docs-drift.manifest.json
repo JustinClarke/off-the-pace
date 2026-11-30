@@ -246,11 +246,11 @@
     "families/tyre-strategy": {
       "docs": {
         "path": "docs/app/families/tyre-strategy.mdx",
-        "sha256": "6e441bf74dae34ce9d52da0f2ff4fdb9956a08f66ce4a2ee131f6d9dc692cd38"
+        "sha256": "149d5aa52068294688a79aa3132e36f519630adf92700aecf5329c7904789bac"
       },
       "aiCopy": {
         "path": "app/src/nav/pageSummaries.generated.json#pages/families/tyre-strategy",
-        "sha256": "6397993fff5d4d2631f6edf0650845e6d42c6180f8713411aed642c1429963b4"
+        "sha256": "39ddfabed148ac630f2d9cb8806186c956efde51671673715d0a06bb9a1fe83b"
       }
     },
     "field-pace-curve": {

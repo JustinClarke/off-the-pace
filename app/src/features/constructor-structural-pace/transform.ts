@@ -1,9 +1,11 @@
 import type { ConstructorPaceRow, PaceMode } from './queries'
 
 export interface ConstructorPaceEntry {
-  rank: number
+  /** null when there is no estimate */
+  rank: number | null
   constructor: string
-  pace_s: number
+  /** null when there is no estimate */
+  pace_s: number | null
   /** null: season view with fewer than 3 races (AP-07) */
   se_s: number | null
   ci_low_s: number | null
@@ -41,6 +43,9 @@ export function t975(df: number): number | null {
 
 const finite = (v: number | null | undefined): v is number => v != null && Number.isFinite(v)
 
+export type EstimatedPaceEntry = ConstructorPaceEntry & { pace_s: number }
+export const hasEstimate = (e: ConstructorPaceEntry): e is EstimatedPaceEntry => finite(e.pace_s)
+
 /**
  * SE of a season's plain mean of per-race structural-pace estimates (AP-07).
  *
@@ -76,20 +81,24 @@ export type PaceGrain = 'race' | 'season'
  */
 export function transform(rows: ConstructorPaceRow[], grain?: PaceGrain): ConstructorPaceEntry[] {
   const g: PaceGrain = grain ?? (rows.some(r => (r.races_n ?? 1) > 1) ? 'season' : 'race')
-  return rows.map((r, i) => {
+  // Teams with no estimate go last (stable otherwise: the query already orders by pace) and take no rank.
+  const ordered = [...rows].sort((a, b) =>
+    Number(finite(b.constructor_structural_pace_s)) - Number(finite(a.constructor_structural_pace_s)))
+  return ordered.map((r, i) => {
     const k = r.races_n ?? 1
+    const pace = r.constructor_structural_pace_s
     const se = r.constructor_structural_pace_se_s
     let lo = r.constructor_structural_pace_ci_low_s
     let hi = r.constructor_structural_pace_ci_high_s
     if (g === 'season') {
       const t = se != null ? t975(k - 1) : null
-      lo = se != null && t != null ? r.constructor_structural_pace_s - t * se : null
-      hi = se != null && t != null ? r.constructor_structural_pace_s + t * se : null
+      lo = pace != null && se != null && t != null ? pace - t * se : null
+      hi = pace != null && se != null && t != null ? pace + t * se : null
     }
     return {
-      rank: i + 1,
+      rank: finite(pace) ? i + 1 : null,
       constructor: r.constructor_id,
-      pace_s: r.constructor_structural_pace_s,
+      pace_s: pace,
       se_s: se,
       ci_low_s: lo ?? null,
       ci_high_s: hi ?? null,
@@ -106,13 +115,15 @@ export function toCsvRows(entries: ConstructorPaceEntry[], mode: PaceMode): Reco
   return entries.map(e => ({
     rank: e.rank,
     constructor: e.constructor,
-    [`${mode}_pace_vs_field_s`]: e.pace_s.toFixed(3),
+    [`${mode}_pace_vs_field_s`]: fix3(e.pace_s),
     se_s: fix3(e.se_s),
     ci_low_s: fix3(e.ci_low_s),
     ci_high_s: fix3(e.ci_high_s),
-    interval_method: e.season
-      ? 'season: +/-t(k-1)*sqrt(max(var_samp(p), mean(se^2))/k)'
-      : 'race: +/-1.96*se',
+    interval_method: e.pace_s === null
+      ? null
+      : e.season
+        ? 'season: +/-t(k-1)*sqrt(max(var_samp(p), mean(se^2))/k)'
+        : 'race: +/-1.96*se',
     observations: e.observations,
     races: e.races,
   }))

@@ -37,6 +37,7 @@ describe.skipIf(!enabled)('AX-13 STUB run over published files (1 repeat)', () =
       modelFor: (q) => new ScriptedModel(stubScript(q)),
       deps: { loopDeps: (m) => rt.loopDeps(m), store: rt.store },
       table: createCardTable(cards),
+      entities: rt.entities,
     })
     obs = out.observations
     grades = out.grades

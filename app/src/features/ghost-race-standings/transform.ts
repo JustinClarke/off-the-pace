@@ -1,5 +1,12 @@
 import type { EraAffinityRow } from './queries'
 
+type MeasuredRow = EraAffinityRow & {
+  shrunk_affinity_s: number
+  shrunk_affinity_se_s: number
+  shrunk_affinity_ci_low_s: number
+  shrunk_affinity_ci_high_s: number
+}
+
 // Below this confidence the posterior is prior-dominated (≈1 race at prior_weight=5).
 // Rows under it are shown amber so a thin sample never reads as a hard result.
 export const CONFIDENCE_FLOOR = 0.3
@@ -26,12 +33,31 @@ export interface LeaderboardEntry {
   constructorId: string
 }
 
+/** A driver on record here with no published estimate: listed, never ranked, no gap or range. */
+export type NoEstimateEntry = Pick<
+  LeaderboardEntry,
+  'driverId' | 'rawAffinityS' | 'confidence' | 'races' | 'seasons' | 'constructorId'
+>
+
+/** One table row: a ranked estimate, or a driver with no estimate (null rank, pace, gap and range). */
+export type LeaderboardRow = NoEstimateEntry & {
+  rank: number | null
+  affinityS: number | null
+  gapToLeaderS: number | null
+  ciLowS: number | null
+  ciHighS: number | null
+  seS: number | null
+}
+
 export interface LeaderboardResult {
   circuitId: string
   circuitName: string
   eraKey: string
   eraLabel: string
+  /** Drivers with an estimate, ranked. */
   entries: LeaderboardEntry[]
+  /** Drivers with no estimate, in the order the query returned them. */
+  noEstimate: NoEstimateEntry[]
   /** total drivers before any min-races filtering (for provenance / empty state). */
   totalDrivers: number
 }
@@ -45,24 +71,31 @@ export interface LeaderboardResult {
 export function transform(rows: EraAffinityRow[]): LeaderboardResult | null {
   if (!rows.length) return null
 
-  const sorted = [...rows].sort((a, b) => a.shrunk_affinity_s-b.shrunk_affinity_s)
-  const leaderAffinity = sorted[0].shrunk_affinity_s
-  const first = sorted[0]
+  // A missing estimate must not enter the ranking: in arithmetic null reads as 0.
+  const hasEstimate = (r: EraAffinityRow): r is MeasuredRow => Number.isFinite(r.shrunk_affinity_s)
+  const sorted = rows.filter(hasEstimate).sort((a, b) => a.shrunk_affinity_s-b.shrunk_affinity_s)
+  const leaderAffinity = sorted[0]?.shrunk_affinity_s ?? 0
+  const first = rows[0]
 
-  const entries: LeaderboardEntry[] = sorted.map((r, i) => ({
-    rank: i + 1,
+  const driver = (r: EraAffinityRow): NoEstimateEntry => ({
     driverId: r.driver_id,
-    affinityS: r.shrunk_affinity_s,
     rawAffinityS: r.raw_affinity_s,
-    ciLowS: r.shrunk_affinity_ci_low_s,
-    ciHighS: r.shrunk_affinity_ci_high_s,
-    seS: r.shrunk_affinity_se_s,
     confidence: r.affinity_confidence,
     races: r.n_obs,
     seasons: r.seasons_observed_n,
-    gapToLeaderS: r.shrunk_affinity_s-leaderAffinity,
     constructorId: r.constructor_id,
+  })
+
+  const entries: LeaderboardEntry[] = sorted.map((r, i) => ({
+    ...driver(r),
+    rank: i + 1,
+    affinityS: r.shrunk_affinity_s,
+    ciLowS: r.shrunk_affinity_ci_low_s,
+    ciHighS: r.shrunk_affinity_ci_high_s,
+    seS: r.shrunk_affinity_se_s,
+    gapToLeaderS: r.shrunk_affinity_s-leaderAffinity,
   }))
+  const noEstimate = rows.filter(r => !hasEstimate(r)).map(driver)
 
   return {
     circuitId: first.circuit_id,
@@ -70,22 +103,35 @@ export function transform(rows: EraAffinityRow[]): LeaderboardResult | null {
     eraKey: first.era_key,
     eraLabel: first.era_label,
     entries,
-    totalDrivers: entries.length,
+    noEstimate,
+    totalDrivers: entries.length + noEstimate.length,
   }
 }
 
+/** Ranked rows first, then the drivers with no estimate. */
+export function tableRows(result: LeaderboardResult): LeaderboardRow[] {
+  return [
+    ...result.entries,
+    ...result.noEstimate.map(e => ({
+      ...e, rank: null, affinityS: null, gapToLeaderS: null, ciLowS: null, ciHighS: null, seS: null,
+    })),
+  ]
+}
+
+const fix3 = (v: number | null) => (v !== null && Number.isFinite(v) ? v.toFixed(3) : '')
+
 export function toCsvRows(result: LeaderboardResult): Record<string, unknown>[] {
-  return result.entries.map(e => ({
-    rank: e.rank,
+  return tableRows(result).map(e => ({
+    rank: e.rank ?? '',
     driver_id: e.driverId,
     circuit: result.circuitName,
     era: result.eraLabel,
-    affinity_s: e.affinityS.toFixed(3),
-    raw_affinity_s: e.rawAffinityS.toFixed(3),
-    ci_low_s: e.ciLowS.toFixed(3),
-    ci_high_s: e.ciHighS.toFixed(3),
-    se_s: e.seS.toFixed(3),
-    gap_to_leader_s: e.gapToLeaderS.toFixed(3),
+    affinity_s: fix3(e.affinityS),
+    raw_affinity_s: fix3(e.rawAffinityS),
+    ci_low_s: fix3(e.ciLowS),
+    ci_high_s: fix3(e.ciHighS),
+    se_s: fix3(e.seS),
+    gap_to_leader_s: fix3(e.gapToLeaderS),
     races: e.races,
     seasons: e.seasons,
     confidence: e.confidence.toFixed(3),

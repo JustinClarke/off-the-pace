@@ -16,7 +16,8 @@ export interface GanttStint {
   /** absolute lap numbers (1-based) */
   startLap: number
   endLap: number
-  compound: string
+  /** null where the tyre was not recorded: drawn grey and marked "?" */
+  compound: string | null
   /** from int_pit_strategy_value */
   verdict: StrategyVerdict
   overrunLaps: number | null
@@ -46,6 +47,10 @@ const VERDICT_COLORS: Record<string, string> = {
   overran: 'rgb(248, 113, 113)',  // red-400
   unknown: 'rgb(100, 116, 139)',  // slate-500
 }
+const UNKNOWN_COMPOUND_FILL = '#94a3b8'
+const CLIFF_MARK_COLOR = 'rgba(0,0,0,0.85)'
+const CLIFF_HALO_COLOR = 'rgba(255,255,255,0.75)'
+const OPTIMAL_MARK_COLOR = 'rgb(5,150,105)' // emerald-600: shows on light and dark backgrounds
 const ROW_H = 24
 const ROW_GAP = 6
 const LABEL_W = 52
@@ -102,6 +107,12 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
         <span className="text-muted">compound colour</span>
         <span className="text-muted">| border:</span>
         <span className="text-muted">decision quality</span>
+        {stints.some(s => s.compound === null) && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: UNKNOWN_COMPOUND_FILL }} />
+            ? = compound not recorded
+          </span>
+        )}
       </div>
 
       <div className="w-full overflow-x-auto">
@@ -123,7 +134,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
                   y1={PADDING.top}
                   x2={PADDING.left + (i / 10) * (800-PADDING.left-PADDING.right)}
                   y2={svgH-PADDING.bottom}
-                  stroke="rgba(255,255,255,0.06)"
+                  stroke="rgb(var(--color-text) / 0.08)"
                   strokeWidth={1}
                 />
                 <text
@@ -176,7 +187,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
                   y={y}
                   width={800-PADDING.left-PADDING.right}
                   height={ROW_H}
-                  fill="rgba(255,255,255,0.02)"
+                  fill="rgb(var(--color-text) / 0.03)"
                   rx={2}
                 />
 
@@ -186,7 +197,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
                   const x1 = lapX(stint.startLap, totalW)
                   const x2 = lapX(stint.endLap + 1, totalW)
                   const w = Math.max(x2-x1-1, 2)
-                  const fillColor = compoundColor(stint.compound)
+                  const fillColor = stint.compound === null ? UNKNOWN_COMPOUND_FILL : compoundColor(stint.compound)
                   const strokeColor = VERDICT_COLORS[stint.verdict ?? 'unknown']
 
                   // Cliff marker (vertical tick inside bar)
@@ -218,26 +229,19 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
                         onMouseLeave={() => setTooltip(null)}
                       />
 
-                      {/* Cliff onset marker */}
+                      {/* Cliff onset marker: dark dashes on a light edge, so it shows on every compound fill */}
                       {cliffX != null && (
-                        <line
-                          x1={cliffX}
-                          y1={y + 4}
-                          x2={cliffX}
-                          y2={y + ROW_H-4}
-                          stroke="rgba(255,255,255,0.8)"
-                          strokeWidth={1}
-                          strokeDasharray="2,2"
-                          style={{ pointerEvents: 'none' }}
-                        />
+                        <g style={{ pointerEvents: 'none' }}>
+                          <line x1={cliffX} y1={y + 4} x2={cliffX} y2={y + ROW_H-4} stroke={CLIFF_HALO_COLOR} strokeWidth={3} />
+                          <line x1={cliffX} y1={y + 4} x2={cliffX} y2={y + ROW_H-4} stroke={CLIFF_MARK_COLOR} strokeWidth={1} strokeDasharray="2,2" />
+                        </g>
                       )}
 
                       {/* Optimal pit marker (triangle below bar) */}
                       {optX != null && (
                         <polygon
                           points={`${optX},${y + ROW_H} ${optX-3},${y + ROW_H + 5} ${optX + 3},${y + ROW_H + 5}`}
-                          fill="rgb(52,211,153)"
-                          fillOpacity={0.7}
+                          fill={OPTIMAL_MARK_COLOR}
                           style={{ pointerEvents: 'none' }}
                         />
                       )}
@@ -253,7 +257,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
                           fill="rgba(0,0,0,0.75)"
                           style={{ pointerEvents: 'none' }}
                         >
-                          {stint.compound.slice(0, 1)}
+                          {stint.compound === null ? '?' : stint.compound.slice(0, 1)}
                         </text>
                       )}
                     </g>
@@ -268,12 +272,16 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
       {/* Marker legend */}
       <div className="flex gap-4 mt-2 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-4 border-t border-dashed border-white/60" />
+          <svg width="10" height="12" className="inline-block rounded-sm">
+            <rect width="10" height="12" fill={UNKNOWN_COMPOUND_FILL} />
+            <line x1="5" y1="1" x2="5" y2="11" stroke={CLIFF_HALO_COLOR} strokeWidth={3} />
+            <line x1="5" y1="1" x2="5" y2="11" stroke={CLIFF_MARK_COLOR} strokeDasharray="2,2" />
+          </svg>
           Cliff onset
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="10" height="8" className="inline-block">
-            <polygon points="5,0 2,7 8,7" fill="rgb(52,211,153)" fillOpacity={0.7} />
+            <polygon points="5,0 2,7 8,7" fill={OPTIMAL_MARK_COLOR} />
           </svg>
           Optimal pit window
         </span>
@@ -282,7 +290,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
       {/* Tooltip */}
       {tooltip && (
         <div
-          className="absolute z-10 pointer-events-none bg-[rgb(var(--color-bg-elevated,28,28,32))] border border-border rounded px-3 py-2 text-xs shadow-lg max-w-[220px]"
+          className="absolute z-10 pointer-events-none bg-[rgb(var(--color-bg))] border border-border rounded px-3 py-2 text-xs shadow-lg max-w-[220px]"
           style={{ left: tooltip.x + 12, top: tooltip.y-8 }}
         >
           <p className="font-mono font-medium text-[rgb(var(--color-text))]">
@@ -294,7 +302,7 @@ export default function Gantt({ stints, totalLaps, compoundColor }: GanttProps) 
           </p>
           <p className="mt-1">
             <span className="text-muted">Compound: </span>
-            <span className="font-mono">{tooltip.stint.compound}</span>
+            <span className="font-mono">{tooltip.stint.compound === null ? 'not recorded' : tooltip.stint.compound}</span>
           </p>
           {tooltip.stint.verdict && (
             <p>

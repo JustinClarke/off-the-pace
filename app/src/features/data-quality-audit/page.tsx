@@ -9,6 +9,8 @@ import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
 import { transform, toCsvRows, unavailableRaces } from './transform'
 import './queries'
+import { useIsFan } from '../../ui/fan'
+import DataQualityFanView from './FanView'
 import type { QualityAuditRow, UnavailableRaceRow } from './queries'
 import type { QualityResult } from './transform'
 
@@ -43,7 +45,8 @@ export default function DataQualityAuditPage() {
     'data-quality-audit.season',
     { season }
   )
-  const { raceData } = useRaceOptions(season)
+  const { raceData, isLoading: racesLoading } = useRaceOptions(season)
+  const fan = useIsFan()
 
   const nameMap = useMemo(
     () => Object.fromEntries(raceData.map(r => [r.race_id, r.circuit_name])),
@@ -81,11 +84,20 @@ export default function DataQualityAuditPage() {
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={data ? toCsvRows(data) : undefined}
       csvFilename={`data-quality-${season}.csv`}
-      isLoading={isLoading}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
       isEmpty={!isLoading && result?.length === 0}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>"Usable" laps are those that passed every check and feed the driver and tyre models. The rest are left out because of safety cars, rain, pit laps or a lap far off the usual pace.</p>
+          <p>Races with few usable laps (incidents, rain) give shakier estimates, including wider uncertainty in the equal-car standings and the tyre wear views.</p>
+          <p>Each lap is checked in turn by the data pipeline and marked usable or not.</p>
+        </div>
+      }
+      fanEmptyHint="Try another season."
     >
-      {result && result.length > 0 && (
+      {result && result.length > 0 && fan && <DataQualityFanView result={result} unavailable={unavailable} season={season} />}
+      {result && result.length > 0 && !fan && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
           <h2 className="text-sm font-semibold tracking-tight mb-1">Lap quality by race · {season}</h2>
           <p className="text-xs text-muted/70 mb-3">
@@ -94,7 +106,7 @@ export default function DataQualityAuditPage() {
           <RankedTable rows={result} columns={columns} initialRows={30} />
         </section>
       )}
-      {unavailable.length > 0 && (
+      {unavailable.length > 0 && !fan && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5 mt-4">
           <h2 className="text-sm font-semibold tracking-tight mb-1">Races not available · {season}</h2>
           <ul className="text-xs text-muted/80 space-y-1">

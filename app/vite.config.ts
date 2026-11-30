@@ -1,4 +1,4 @@
-import { defineConfig, Plugin } from 'vite'
+import { defaultClientConditions, defineConfig, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
@@ -14,7 +14,7 @@ const sentryActive = Boolean(
   process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
 )
 
-// onnxruntime-web (1.26) loads its threaded proxy worker by calling import() on the self-hosted
+// onnxruntime-web loads its threaded wasm glue by calling import() on the self-hosted
 // /ort/*.mjs assets. Vite's dev server intercepts any import() of a /public .mjs, appends ?import,
 // runs it through import-analysis, and 500s ("should not be imported from source code"). The
 // production build is unaffected (assets are copied and fetched as-is). This dev-only middleware
@@ -86,9 +86,13 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+    // Pick onnxruntime-web's build that loads its glue module and .wasm from `ort.env.wasm.wasmPaths`
+    // instead of carrying its own copies. session.ts points that at the self-hosted /ort/, so the
+    // bundled copies were dead weight (extra JS, plus a second .wasm emitted into dist/assets).
+    conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions],
   },
   optimizeDeps: {
-    // onnxruntime-web dynamically imports its threaded proxy (.jsep.mjs) from the self-hosted
+    // onnxruntime-web dynamically imports its threaded wasm glue (.mjs) from the self-hosted
     // /ort/ assets at runtime; excluding it from dep pre-bundling stops Vite's dev server from
     // trying to resolve that /public .mjs as a source module (which 500s). See
     // _roadmap/_issue_logs/infrastructure/high/onnxruntime_web_vite_dev_mjs_import.md.

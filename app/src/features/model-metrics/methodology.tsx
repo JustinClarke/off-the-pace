@@ -30,9 +30,7 @@ export const methodologyContent = (
       disagreements flag potentially correlated or collinear features.
     </p>
     <p>
-      2026 is the designated true holdout and ingests as its races complete, at which point the
-      <code>is_holdout</code> flag in <code>mart_degradation_predictions</code> flips automatically
-      with no code change. Until then the headline is the 2025 fold, which also helped decide which
+      No 2026 races are scored here. The headline is the 2025 fold, which also helped decide which
       features to admit, so it is a validation fold rather than a clean holdout.
     </p>
   </div>

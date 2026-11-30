@@ -15,7 +15,7 @@ export const methodologyContent = (
     <p className="mt-2">
       Why rank against the real grid rather than against the other ghosts? If all drivers share the
       host car and are ranked only against each other, the car's pace level is common to everyone and
-      cancels out the order collapses to a pure driver-skill ranking that barely changes whichever
+      cancels out the order collapses to a ranking driven mostly by driver pace that barely changes whichever
       car you pick. Racing each ghost against the field in their real machinery keeps the car level in
       play: a slow host scores almost nothing, a dominant host sweeps the points.
     </p>

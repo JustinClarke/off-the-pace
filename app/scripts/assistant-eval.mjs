@@ -181,6 +181,7 @@ try {
     modelFor,
     deps: { loopDeps: (m) => rt.loopDeps(m), store: rt.store },
     table,
+    entities: rt.entities,
     done,
     onRun: (obs, g) => {
       appendFileSync(jsonl, JSON.stringify({ questions_hash: questionsHash, obs, grade: g }) + '\n')

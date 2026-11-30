@@ -3283,7 +3283,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3294,7 +3294,7 @@
 "coverage_reason": "NO_TELEMETRY"
 },
 "value": -0.6234999999999999,
-"display": "-0.623 s/lap vs VER (median of 38 paired laps; no telemetry: rain filter did not run)",
+"display": "-0.623 s/lap vs VER (median of 38 clean paired laps, no tyre adjustment; approximate range; traffic can affect it; no position data: traffic not measured)",
 "n": {
 "count": 38,
 "unit": "laps"
@@ -3352,7 +3352,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3363,7 +3363,7 @@
 "coverage_reason": "NO_TELEMETRY"
 },
 "value": 0.6234999999999999,
-"display": "+0.623 s/lap vs RIC (median of 38 paired laps; no telemetry: rain filter did not run)",
+"display": "+0.623 s/lap vs RIC (median of 38 clean paired laps, no tyre adjustment; approximate range; traffic can affect it; no position data: traffic not measured)",
 "n": {
 "count": 38,
 "unit": "laps"
@@ -3653,7 +3653,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3664,7 +3664,7 @@
 "coverage_reason": "OK"
 },
 "value": -0.6219999999999928,
-"display": "-0.622 s/lap vs PER (median of 46 paired laps)",
+"display": "-0.622 s/lap vs PER (median of 46 clean paired laps, no tyre adjustment; approximate range; traffic can affect it)",
 "n": {
 "count": 46,
 "unit": "laps"
@@ -3722,7 +3722,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3733,7 +3733,7 @@
 "coverage_reason": "OK"
 },
 "value": 0.6219999999999928,
-"display": "+0.622 s/lap vs VER (median of 46 paired laps)",
+"display": "+0.622 s/lap vs VER (median of 46 clean paired laps, no tyre adjustment; approximate range; traffic can affect it)",
 "n": {
 "count": 46,
 "unit": "laps"
@@ -3791,7 +3791,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3802,7 +3802,7 @@
 "coverage_reason": "OK"
 },
 "value": -1.295500000000004,
-"display": "-1.296 s/lap vs PIA (median of 40 paired laps)",
+"display": "-1.296 s/lap vs PIA (median of 40 clean paired laps, no tyre adjustment; approximate range; traffic can affect it)",
 "n": {
 "count": 40,
 "unit": "laps"
@@ -3860,7 +3860,7 @@
 },
 "page": null,
 "caveats": [
-"AIR_STATE_FILTER"
+"TRAFFIC_IN_GAP"
 ],
 "sample": "na",
 "grade": null,
@@ -3871,7 +3871,7 @@
 "coverage_reason": "OK"
 },
 "value": 1.295500000000004,
-"display": "+1.296 s/lap vs NOR (median of 40 paired laps)",
+"display": "+1.296 s/lap vs NOR (median of 40 clean paired laps, no tyre adjustment; approximate range; traffic can affect it)",
 "n": {
 "count": 40,
 "unit": "laps"

@@ -69,7 +69,7 @@ export const pillars: Pillar[] = [
     label: 'The Machine',
     icon: '◇',
     path: '/ml',
-    description: 'Degradation prediction: blind-test scoreboard, live simulator, model metrics',
+    description: 'Degradation prediction: live simulator and model metrics. Blind test on hold',
   },
   {
     id: 'query',
@@ -85,6 +85,13 @@ export const pillars: Pillar[] = [
     icon: '✦',
     path: '/data-quality',
     description: 'Anomaly audit and coverage stats the DE view',
+  },
+  {
+    id: 'how-it-works',
+    label: 'How it works',
+    icon: '⇢',
+    path: '/how-it-works',
+    description: 'How the data pipeline feeds the AI assistant, with one example answer and its sources',
   },
   {
     id: 'roadmap',

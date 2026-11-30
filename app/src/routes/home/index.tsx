@@ -3,6 +3,7 @@
 // Stats come from the manifest JSON (zero SQL); a fire-and-forget DuckDB warm-up boots the
 // engine in the background while the visitor browses. Only shipped features appear-
 // everything still waiting on data lives on /roadmap.
+// That layout is the Engineer home; Fan view renders ./FanHome instead.
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -10,6 +11,8 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { APP_CONFIG } from '../../config'
 import type { DataManifest } from '../../data/manifest'
 import { DATA_CDN_BASE, formatMlModelsTile } from '../../data/manifest'
+import { useSiteMode } from '../../state/viewMode'
+import FanHome from './FanHome'
 import {
   GhostCarViz, SurvivalViz, WaterfallViz, PitGanttViz, QuantileFanViz,
   DegTimelineViz, MatrixViz, RankedBarsViz, AffinityViz, WetViz, CornerPhaseViz, AirMapViz,
@@ -25,9 +28,9 @@ interface Feature {
 }
 
 const CONSTRUCTOR_FEATURES: Feature[] = [
-  { title: 'When Does Pace Drop Off?', tag: 'Strategy', to: '/tyre-strategy/degradation', Viz: DegTimelineViz, hook: "Watch how tyre grip fades lap by lap and where the model saw it coming." },
+  { title: 'When Does Pace Drop Off?', tag: 'Strategy', to: '/tyre-strategy/degradation', Viz: DegTimelineViz, hook: 'Watch how tyre grip fades lap by lap.' },
   { title: "The Pit Wall's Playbook", tag: 'Strategy', to: '/tyre-strategy/pit-gantt', Viz: PitGanttViz, hook: 'Every stint as a swimlane. See who nailed the undercut and who got hung out.' },
-  { title: 'Which Teams Own Which Tracks?', tag: 'Constructors', to: '/constructors/circuits', Viz: MatrixViz, hook: 'Red Bull at Spa, Ferrari at Monza the circuit × constructor heatmap.' },
+  { title: 'Which Teams Own Which Tracks?', tag: 'Constructors', to: '/constructors/circuits', Viz: MatrixViz, hook: 'Each team at each track against its own usual pace: a circuit × constructor heatmap.' },
   { title: 'The Car, Unmasked', tag: 'Constructors', to: '/constructors/structural', Viz: RankedBarsViz, hook: "Strip away the driver and the circuit. What's left is the machine." },
 ]
 
@@ -44,9 +47,9 @@ const SHOWCASE_HERO: Feature = {
 }
 
 const SHOWCASE_TILES: Feature[] = [
-  { title: 'What If the Cars Were Equal?', tag: 'Counterfactual', to: '/ghost-car/standings', Viz: GhostCarViz, hook: 'Every driver re-ranked pure skill, no car advantage.' },
-  { title: 'Seven Causes, One Lap Time', tag: 'The Core', to: '/lap-decomposition/waterfall', Viz: WaterfallViz, hook: 'Fuel, tyres, dirty air, skill the identity that always closes to zero.' },
-  { title: 'When Do the Tyres Die?', tag: 'Strategy', to: '/tyre-strategy/survival', Viz: SurvivalViz, hook: 'How long before the cliff? A Kaplan-Meier survival curve from every historical stint.' },
+  { title: 'What If the Cars Were Equal?', tag: 'Counterfactual', to: '/ghost-car/standings', Viz: GhostCarViz, hook: 'Every driver re-ranked with the car advantage modelled out. An estimate, not a verdict.' },
+  { title: 'Seven Causes, One Lap Time', tag: 'The Core', to: '/lap-decomposition/waterfall', Viz: WaterfallViz, hook: 'Fuel, tyres, dirty air, skill: a model decomposition whose terms always add up to the lap time.' },
+  { title: 'When Do the Tyres Die?', tag: 'Strategy', to: '/tyre-strategy/survival', Viz: SurvivalViz, hook: 'How long before the cliff? How many stints in a race ran past the tyre age where the model expects it.' },
 ]
 
 function useManifestStats() {
@@ -249,6 +252,7 @@ function StatCluster({ stats }: { stats: NonNullable<DataManifest['stats']> }) {
 
 export default function Home() {
   const reduce = useReducedMotion()
+  const fan = useSiteMode() === 'fan'
 
   // Fire-and-forget DuckDB warm-up: download + boot the engine while the visitor reads.
   useEffect(() => {
@@ -259,6 +263,9 @@ export default function Home() {
   const stats = manifest?.stats
 
   const stagger = reduce ? undefined : { hidden: {}, show: { transition: { staggerChildren: 0.05, delayChildren: 0.1 } } }
+
+  // Fan view has its own scrolling layout. Everything below is the Engineer home.
+  if (fan) return <FanHome stats={stats} />
 
   return (
     <div className="flex flex-col gap-4 px-4 py-3 sm:px-6 lg:h-full lg:gap-3">

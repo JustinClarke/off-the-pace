@@ -23,7 +23,9 @@ export const methodologyContent = (
     </ul>
     <p className="mt-3">
       Only training-eligible laps (age in stint &gt; 3, no SC or mistake laps) are included.
-      Drivers with fewer than 50 eligible laps in the season are excluded.
+      Drivers with fewer than 50 eligible laps in the season are excluded. A lap with no push
+      value, or no cliff reading, is left out of that average or share rather than counted as
+      zero or as unflagged.
     </p>
     <p className="mt-3 text-muted/70">
       Source: <code>fct_cliff_prediction_features</code>.

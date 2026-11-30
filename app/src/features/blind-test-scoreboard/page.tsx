@@ -8,16 +8,15 @@ import { transform, toCsvRows, COMPOUND_COLORS } from './transform'
 import './queries'
 import type { ScoreboardRow } from './queries'
 import { MODELS_BASE } from '../../ml/manifest'
+import { parseCard, isInSampleSeason, type CardProvenance } from './card'
+import { useIsFan } from '../../ui/fan'
+import BlindTestFanView from './FanView'
+import FanFilters from './FanFilters'
 
 const MODEL_CARD_URL = `${MODELS_BASE}/model_card.json`
 // 2026 is the designated holdout season. Any season the shipped models trained on is in-sample.
 const HOLDOUT_SEASON = 2026
 
-interface CardProvenance {
-  version: string
-  dataset_fingerprint: string
-  training_seasons: number[]
-}
 
 function formatCircuit(key: string) {
   return key
@@ -38,29 +37,34 @@ export default function BlindTestScoreboardPage() {
   const [circuitFilter, setCircuitFilter] = useState<string | null>(null)
   const [mismatch, setMismatch] = useState<MismatchModal | null>(null)
   const [card, setCard] = useState<CardProvenance | null>(null)
+  const fan = useIsFan()
 
   useEffect(() => {
     let cancelled = false
     fetch(MODEL_CARD_URL)
       .then(r => (r.ok ? r.json() : null))
-      .then(raw => { if (!cancelled && raw?.model_card) setCard(raw.model_card) })
+      .then(raw => { if (!cancelled) setCard(parseCard(raw)) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [])
 
-  const isInSample = card ? card.training_seasons.includes(season) : season < HOLDOUT_SEASON
-  const trainedOn = card
-    ? `${Math.min(...card.training_seasons)}–${Math.max(...card.training_seasons)}`
-    : null
+  const isInSample = isInSampleSeason(card, season, HOLDOUT_SEASON)
+  const seasons = card?.trainingSeasons
+  const trainedOn = seasons ? `${Math.min(...seasons)}–${Math.max(...seasons)}` : null
+  const cardMissingSeasons = card !== null && !seasons
 
   const { data: rows, isLoading, error } = useQuery<ScoreboardRow[]>(
     'blind-test-scoreboard.rows',
     { season },
   )
 
+  // Fan view drops a filter the newly chosen season has no laps for, so the page cannot get stuck empty.
+  const shownCompound = fan && rows && !rows.some(r => r.compound === compoundFilter) ? null : compoundFilter
+  const shownCircuit = fan && rows && !rows.some(r => r.circuit_key === circuitFilter) ? null : circuitFilter
+
   const result = useMemo(
-    () => transform(rows ?? [], compoundFilter, circuitFilter),
-    [rows, compoundFilter, circuitFilter],
+    () => transform(rows ?? [], shownCompound, shownCircuit),
+    [rows, shownCompound, shownCircuit],
   )
 
   return (
@@ -87,8 +91,8 @@ export default function BlindTestScoreboardPage() {
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
       provenance={{
-        modelVersion: card?.version.replace(/^v/, ''),
-        datasetFingerprint: card?.dataset_fingerprint,
+        modelVersion: card?.version?.replace(/^v/, ''),
+        datasetFingerprint: card?.datasetFingerprint ?? undefined,
         dataWindow: trainedOn
           ? `Trained on ${trainedOn}; ${HOLDOUT_SEASON} is the blind test`
           : `${HOLDOUT_SEASON} is the blind test`,
@@ -98,9 +102,47 @@ export default function BlindTestScoreboardPage() {
       isLoading={isLoading}
       error={error ?? null}
       isEmpty={!isLoading && !error && result.scatter.length === 0}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Did the model see the tyre cliff coming? Each prediction is set next to what really happened, lap by lap.</p>
+          <p>
+            A season the model learned from flatters it. {HOLDOUT_SEASON} is the season set aside as the real blind test,
+            scored as its races are added. Until then, every season here is practice: the fairest earlier check is the
+            2025 test on the model scores page, run with a model that learned from 2018 to 2024 (2025 also helped choose
+            what the model looks at, so even that is not fully untouched).
+          </p>
+        </div>
+      }
+      fanEmptyHint="Try another season using the picker at the top."
     >
+      {fan && result.scatter.length > 0 && (
+        <div className="flex flex-col gap-6">
+          <FanFilters
+            rows={rows ?? []}
+            compounds={result.compoundFilter}
+            circuits={result.circuitFilter}
+            compound={shownCompound}
+            circuit={shownCircuit}
+            onCompound={setCompoundFilter}
+            onCircuit={setCircuitFilter}
+          />
+          <BlindTestFanView
+            result={result}
+            season={season}
+            inSample={isInSample}
+            seasonsInferred={cardMissingSeasons}
+            compound={shownCompound}
+            circuit={shownCircuit}
+          />
+        </div>
+      )}
+      {!fan && cardMissingSeasons && (
+        <p className="mb-4 text-xs text-muted" role="note">
+          The model card does not list its training seasons, so in-sample status is inferred: seasons before {HOLDOUT_SEASON} are treated as seen in training.
+        </p>
+      )}
       {/* Filters */}
-      {result.compoundFilter.length > 0 && (
+      {!fan && result.compoundFilter.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-6 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
           {/* Compound pills with compound-colour dots */}
           <div className="flex items-center gap-2 flex-wrap">
@@ -173,7 +215,7 @@ export default function BlindTestScoreboardPage() {
         </div>
       )}
 
-      <BlindTestScoreboardChart result={result} />
+      {!fan && <BlindTestScoreboardChart result={result} />}
     </FeaturePage>
 
     {mismatch && (

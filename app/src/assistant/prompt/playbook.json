@@ -34,7 +34,7 @@
         { "kind": "driver_race.pit_stops", "id": "driver_race.pit_stops:{race_id}:{driver_id}", "scope_from": ["race_id", "driver_id"], "required": true }
       ],
       "allowed_conclusion": "The median paired-lap gap with its n and CI. thin: hedge. suppressed: no reliable gap, no value. Unrated: the coverage reason. Cautions and stops are context, consistent with the gap, never a breakdown.",
-      "forbidden_codes": ["RATING_TRUST_LABEL", "COUNT_NOT_CAUSE", "UNAVAILABLE_IS_NOT_ZERO", "AIR_STATE_FILTER", "ONE_SKILL_MEASURE_NAMED"],
+      "forbidden_codes": ["RATING_TRUST_LABEL", "COUNT_NOT_CAUSE", "UNAVAILABLE_IS_NOT_ZERO", "TRAFFIC_IN_GAP", "ONE_SKILL_MEASURE_NAMED"],
       "held_links": [
         { "kind": "race_driver.skill_components", "id": "race_driver.skill_components:{race_id}:{driver_id}:*", "held_reason": "The time-loss breakdown includes the unvalidated flat dirty-air term; held until wake calibration reports." }
       ]
@@ -71,7 +71,7 @@
     },
     {
       "type": "stint_describe", "v1": "describe_only", "bundle": true,
-      "examples": ["Was Leclerc's pit call right at Monaco 2024?", "Describe Hamilton's stints in Bahrain 2024."],
+      "examples": ["What was Verstappen's pit strategy in Bahrain 2024?", "Was Leclerc's pit call right at Monaco 2024?", "Describe Hamilton's stints in Bahrain 2024."],
       "recipe": [
         { "kind": "driver_race.pit_stops", "id": "driver_race.pit_stops:{race_id}:{driver_id}", "scope_from": ["race_id", "driver_id"], "required": true },
         { "kind": "race.cautions", "id": "race.cautions:{race_id}", "scope_from": ["race_id"], "required": true }
@@ -82,6 +82,17 @@
         { "kind": "pit_strategy.verdict", "id": "pit_strategy.verdict:{race_id}:{driver_id}:*", "held_reason": "Pit-call verdicts are held until the reproduction rate is re-measured on the ML redo (AX-18)." },
         { "kind": "pit_strategy.optimal_lap", "id": "pit_strategy.optimal_lap:{race_id}:{driver_id}:*", "held_reason": "The model-optimal lap is held until the reproduction rate is re-measured on the ML redo (AX-18)." }
       ]
+    },
+    {
+      "type": "race_facts", "v1": "live", "bundle": true,
+      "examples": ["Who won the 2023 Sao Paulo Grand Prix?", "Who set the fastest lap at the 2024 Bahrain Grand Prix?"],
+      "recipe": [
+        { "kind": "race.winner", "id": "race.winner:{race_id}", "scope_from": ["race_id"], "required": true },
+        { "kind": "race.fastest_lap", "id": "race.fastest_lap:{race_id}", "scope_from": ["race_id"], "required": true }
+      ],
+      "allowed_conclusion": "The winner from race.winner. Fastest lap: the driver, lap and time on the card, as the fastest valid timed lap (deleted laps are not counted; not the official award). No card value: say it is not available.",
+      "forbidden_codes": ["UNAVAILABLE_IS_NOT_ZERO"],
+      "held_links": []
     },
     {
       "type": "safety_car_rate", "v1": "pooled_only", "bundle": true,
@@ -112,7 +123,7 @@
         { "kind": "corner_phase.season", "id": "corner_phase.season:{season}:{driver_id}:*", "scope_from": ["season", "driver_id"], "required": true }
       ],
       "allowed_conclusion": "Within-team strengths (the baseline is the team mean); name the measure.",
-      "forbidden_codes": ["ONE_SKILL_MEASURE_NAMED", "ONE_SKILL_MEASURE", "AIR_STATE_FILTER"],
+      "forbidden_codes": ["ONE_SKILL_MEASURE_NAMED", "ONE_SKILL_MEASURE", "AIR_STATE_FILTER", "TRAFFIC_IN_GAP"],
       "held_links": []
     },
     {

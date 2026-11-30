@@ -3,6 +3,7 @@
 import * as duckdb from '@duckdb/duckdb-wasm'
 import { setDbStatus } from './status'
 import { track } from '../../observability'
+import { coerceRow } from './coerce'
 
 export type DuckDBConnection = duckdb.AsyncDuckDBConnection
 
@@ -72,17 +73,8 @@ export async function getConnection(): Promise<duckdb.AsyncDuckDBConnection> {
   return initPromise
 }
 
-// DuckDB-Wasm returns INTEGER/BIGINT columns as JS BigInt. Coerce them to number
-// so all downstream code (arithmetic, React rendering, JSON serialisation) works
-// without each feature needing explicit CAST in SQL.
-function coerceBigInt(obj: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const k in obj) {
-    const v = obj[k]
-    out[k] = typeof v === 'bigint' ? Number(v) : v
-  }
-  return out
-}
+// BigInt and HUGEINT values become numbers (see ./coerce).
+const coerceBigInt = coerceRow
 
 export async function query<T = Record<string, unknown>>(
   sql: string,

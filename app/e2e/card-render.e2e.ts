@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { useEngineerView } from './_helpers'
 
 // AX-04: the rendered pages show the numbers the headless runner computed. Reads each page's
 // "Export CSV" (the page's own query + transform output, as rendered) and compares it with the
@@ -15,6 +16,9 @@ type Exp = {
   pit: { season: number; race_id: string; csv: Record<string, unknown>[] }
 }
 const exp: Exp = EXPECT ? JSON.parse(readFileSync(EXPECT, 'utf8')) : ({} as Exp)
+
+// "Export CSV" is the Engineer footer button (Fan view words it differently).
+test.beforeEach(async ({ page }) => { await useEngineerView(page) })
 
 async function exportCsv(page: Page): Promise<Record<string, string>[]> {
   const button = page.getByRole('button', { name: /Export CSV/i })

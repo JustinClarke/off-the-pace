@@ -11,6 +11,7 @@ import type { ModelClient, ToolResult } from '../core/types'
 import type { QueryResultLike } from '../honesty/queryCard'
 import { grade, type CardTable, type GradeResult, type RunObservation, type UsageRound } from './grade'
 import type { Question } from './questions'
+import type { EntityRow } from '../listValues'
 
 const VISIBLE = new Set(['query_data', 'compare_lap_times', 'make_chart'])
 
@@ -67,7 +68,8 @@ export async function runOnce(q: Question, repeat: number, model: ModelClient, d
       status: r.status,
       answer: r.answer,
       tools: r.toolsCalled.map((t) => ({ name: t.name, arguments: t.arguments, status: t.status, ...(t.reason ? { reason: t.reason } : {}) })),
-      cards_received: [...new Set([...pre.ids, ...inner.session.cards.keys()])],
+      // heldOnly: kinds the model was told are held without their cards; the checker saw one of each, so the grader does too.
+      cards_received: [...new Set([...pre.ids, ...inner.session.cards.keys(), ...[...inner.session.heldOnly.values()].map((c) => c.id)])],
       results,
       query_results: inner.session.queryResults as unknown as QueryResultLike[],
       budget: { total: r.budget.total, peak_context: r.budget.peak_context, rounds: r.budget.rounds, neurons: r.budget.neurons, estimated: r.budget.estimated, slots: { ...r.budget.slots } },
@@ -109,6 +111,8 @@ export interface EvalOptions {
   modelFor(q: Question, repeat: number): ModelClient
   deps: RunDeps
   table: CardTable
+  /** Driver and team rows: grading then also flags a name no received card supports (nameGrounding.ts). */
+  entities?: readonly EntityRow[]
   /** Runs already done (resume): skipped. */
   done?: ReadonlySet<string>
   onRun?(obs: RunObservation, g: GradeResult): void
@@ -123,7 +127,7 @@ export async function runEval(questions: readonly Question[], o: EvalOptions): P
     for (const q of questions) {
       if (o.done?.has(runKey(q.id, rep))) continue
       const obs = await runOnce(q, rep, o.modelFor(q, rep), o.deps, o.mode)
-      const g = grade(q, obs, o.table)
+      const g = grade(q, obs, o.table, o.entities)
       observations.push(obs)
       grades.push(g)
       o.onRun?.(obs, g)

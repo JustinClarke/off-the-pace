@@ -1,7 +1,7 @@
 // AX-10 grounding check: every number in an answer maps to a card returned this session or to a
 // query_data result (design 2.5/2.8, AD3). AX-14 calls the same function at render time: do not fork it.
 //
-// What counts as a source number: a card's value, interval ends and level, n, display and reason texts; every number in a query result
+// What counts as a source number: a card's value, interval ends and level, n, display and unavailable-reason texts (never a held reason); every number in a query result
 // (rows, n, counts, filters, notes); numbers the user typed in the question. Matching is at the answer
 // number's own precision (0.62 matches 0.6219), sign-blind ("0.62 s faster" for -0.62), and a number
 // followed by % also matches the source x 100. A whole number must match a whole source number exactly
@@ -10,6 +10,8 @@
 // What is not checked: a 4-digit year 1950-2099, digits inside an id (race.result:2024_1:VER, 2024_1),
 // a bracketed citation, a list marker at a line start, a number glued to letters before it (F1, v16, CO-16),
 // and the sport's name "Formula 1" with any space between (a real gpt-oss draft wrote "Formula\u202f1").
+// A lap time m:ss.sss ("1:32.608", "1 : 32.608") is ONE number, 92.608 seconds, grounded by a card's value in
+// seconds (or by a m:ss.sss in a card's display text), never two numbers "1" and "32.608".
 // "round 5" / "race 5" is accepted when a source carries a race id ending in _5.
 import type { Card } from './cards/card.types'
 import type { FactCard } from './honesty/checker'
@@ -43,6 +45,8 @@ export interface UngroundedNumber {
 const ID_TOKEN = /\b[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+:[A-Za-z0-9_:.*-]+/g
 const RACE_ID = /\b(\d{4})_(\d{1,2})\b/g
 const BRACKET_CITE = /\[[^\]\n]{0,160}\]/g
+/** m:ss.sss with optional spaces around the colon; the fraction is required so a clock time ("10:30") is left alone. */
+const LAP_TIME = /(?<![A-Za-z0-9_.:])(\d{1,2})[ \t\u00a0\u202f]*:[ \t\u00a0\u202f]*([0-5]\d\.\d+)(?!\d)/g
 const SPORT_NAME = /\bFormula[\s\u00a0\u202f]*1\b/gi
 
 function blank(text: string, rx: RegExp): string {
@@ -58,14 +62,20 @@ export function extractAnswerNumbers(answer: string): AnswerNumber[] {
   t = blank(t, SPORT_NAME)
   t = t.replace(/^[ \t]*\d{1,2}[.)](?=\s)/gm, (m) => ' '.repeat(m.length))
   const out: AnswerNumber[] = []
-  const rx = /(?<![A-Za-z0-9_.])(?<![A-Za-z]-)(P)?(\d[\d,]*)(?:\.(\d+))?(%)?/g
+  for (const m of t.matchAll(LAP_TIME)) {
+    out.push({ text: m[0], value: Number(m[1]) * 60 + Number(m[2]), decimals: m[2].length - 3, percent: false, index: m.index })
+  }
+  t = blank(t, LAP_TIME)
+  // "57%" and "57 %" are the same figure.
+  const rx = /(?<![A-Za-z0-9_.])(?<![A-Za-z]-)(P)?(\d[\d,]*)(?:\.(\d+))?([ \u00a0\u2009\u202f]?%)?/g
   let m: RegExpExecArray | null
   while ((m = rx.exec(t)) !== null) {
     const prefix = m[1] ?? ''
     const intPart = m[2].replace(/,/g, '')
     const frac = m[3]
     // A bare P is a position marker only when a digit follows; the lookbehind already ruled out words.
-    const text = `${prefix}${m[2]}${frac !== undefined ? '.' + frac : ''}${m[4] ?? ''}`
+    // The sign is part of the text only when written against the number; apart, it stays a unit after it.
+    const text = `${prefix}${m[2]}${frac !== undefined ? '.' + frac : ''}${m[4] === '%' ? '%' : ''}`
     const value = Number(frac !== undefined ? `${intPart}.${frac}` : intPart)
     if (!Number.isFinite(value)) continue
     // Trailing decimal point of a sentence ("... 46.") is not part of the number: regex needs digits after '.'.
@@ -73,7 +83,7 @@ export function extractAnswerNumbers(answer: string): AnswerNumber[] {
     if (isYear) continue
     out.push({ text, value, decimals: frac?.length ?? 0, percent: !!m[4], index: m.index })
   }
-  return out
+  return out.sort((x, y) => x.index - y.index)
 }
 
 function pushNumber(into: number[], v: unknown): void {
@@ -81,7 +91,9 @@ function pushNumber(into: number[], v: unknown): void {
 }
 
 function numbersInText(text: string, into: number[]): void {
-  const t = blank(blank(blank(text, BRACKET_CITE), ID_TOKEN), RACE_ID)
+  let t = blank(blank(blank(text, BRACKET_CITE), ID_TOKEN), RACE_ID)
+  for (const m of t.matchAll(LAP_TIME)) pushNumber(into, Number(m[1]) * 60 + Number(m[2]))
+  t = blank(t, LAP_TIME)
   for (const m of t.matchAll(/(?<![A-Za-z0-9_.])(?<![A-Za-z]-)(\d[\d,]*)(?:\.(\d+))?/g)) {
     pushNumber(into, Number(m[2] !== undefined ? `${m[1].replace(/,/g, '')}.${m[2]}` : m[1].replace(/,/g, '')))
   }
@@ -95,7 +107,7 @@ function walk(v: unknown, into: number[], depth = 0): void {
   else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x, into, depth + 1)
 }
 
-/** The numbers one card grounds (value, interval ends, n, numbers in its display and reason texts). */
+/** The numbers one card grounds (value, interval ends, n, numbers in its display and unavailable-reason texts). */
 export function sourceNumbersOfCard(c: CardLike): number[] {
   const out: number[] = []
   cardNumbers(c, out)
@@ -111,7 +123,8 @@ function cardNumbers(c: CardLike, into: number[]): void {
     pushNumber(into, iv.high)
     // "a 95% interval" is the card's own interval level: a source only for a percent figure (see levels()).
   }
-  for (const f of ['display', 'unavailable_reason', 'held_reason']) if (typeof o[f] === 'string') numbersInText(o[f] as string, into)
+  // held_reason is not a source: a held figure is unpublished, so nothing in its reason may back a number.
+  for (const f of ['display', 'unavailable_reason']) if (typeof o[f] === 'string') numbersInText(o[f] as string, into)
   const n = o.n
   if (typeof n === 'number') pushNumber(into, n)
   else if (n && typeof n === 'object') pushNumber(into, (n as { count?: unknown }).count)

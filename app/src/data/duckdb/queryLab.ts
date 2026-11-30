@@ -5,6 +5,7 @@ import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm'
 import { getConnection, getDb } from './client'
 import { registerParquet, registerPartitionedParquet } from './register'
 import { loadManifest, getTablePath, type DataManifest } from '../manifest'
+import { coerceRow } from './coerce'
 
 export class QueryLabError extends Error {
   constructor(message: string) {
@@ -89,15 +90,8 @@ export async function getLabConnection(): Promise<AsyncDuckDBConnection> {
   return labConn
 }
 
-// DuckDB-Wasm returns INTEGER/BIGINT columns as JS BigInt; coerce so React/CSV/JSON work.
-function coerceBigInt(obj: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const k in obj) {
-    const v = obj[k]
-    out[k] = typeof v === 'bigint' ? Number(v) : v
-  }
-  return out
-}
+// BigInt and HUGEINT values become numbers (see ./coerce).
+const coerceBigInt = coerceRow
 
 async function registerReferenced(names: string[], manifest: DataManifest): Promise<void> {
   await Promise.all(names.map(name => {

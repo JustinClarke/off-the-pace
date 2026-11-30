@@ -9,7 +9,9 @@ export function constructorColor(id: string): string {
   return tokens.color.constructor[key] ?? tokens.color.base
 }
 
-export function compoundColor(compound: string): string {
+/** An unrecorded compound (null) gets the neutral base colour. */
+export function compoundColor(compound: string | null | undefined): string {
+  if (!compound) return tokens.color.base
   const key = compound.toLowerCase() as TyreKey
   return tokens.color.tyre[key] ?? tokens.color.base
 }

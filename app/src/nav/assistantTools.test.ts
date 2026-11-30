@@ -41,9 +41,9 @@ describe('navigate: route list', () => {
   it('lists no route that renders only a coming-soon stub', () => {
     expect([...stubPaths].filter((p) => shippedPaths.includes(p))).toEqual([])
   })
-  it('rejects /race-craft, a coming-soon stub', () => {
-    expect(navigate('/race-craft').ok).toBe(false)
-    expect(shippedPaths).not.toContain('/race-craft')
+  it('/race-craft is a real pillar index (it was a coming-soon stub) and is navigable', () => {
+    expect(navigate('/race-craft').ok).toBe(true)
+    expect(shippedPaths).toContain('/race-craft')
   })
   it('the shipped-route count is derived from the route table, not hard-coded', () => {
     const expected = routes.filter((r) => r.shipped !== false && !r.path.includes(':') && !stubPaths.has(r.path))
@@ -121,7 +121,7 @@ describe('explain_page: summaries', () => {
   })
   it('every shipped route with a feature page maps to a real summary', () => {
     for (const p of shippedPaths) {
-      if (p === '/roadmap') continue
+      if (p === '/roadmap' || p === '/how-it-works') continue
       expect(routeToPageId[p], p).toBeDefined()
       expect(explainPage(p).ok, p).toBe(true)
     }

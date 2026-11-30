@@ -13,9 +13,6 @@ export type { FanPoint, QuantileFanChartProps } from './QuantileFanChart'
 export { default as Waterfall } from './Waterfall'
 export type { WaterfallBar, WaterfallProps } from './Waterfall'
 
-export { default as SurvivalCurve } from './SurvivalCurve'
-export type { KMPoint, StintObservation, SurvivalCurveProps } from './SurvivalCurve'
-
 export { default as Gantt } from './Gantt'
 export type { GanttStint, GanttProps, StrategyVerdict } from './Gantt'
 

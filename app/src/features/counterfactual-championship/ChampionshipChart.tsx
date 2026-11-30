@@ -45,13 +45,14 @@ export default function ChampionshipChart({
             render: v => <DeltaCell v={v as number} />,
           },
           {
-            key: 'ghostRank',
+            // Column keys must be unique, and 'ghostRank' is already the first column's.
+            key: 'actualRank',
             header: 'Rank move',
             align: 'right',
             render: (v, row) => (
               <RankMoveCell
-                ghost={v as number}
-                actual={(row as unknown as ChampionshipEntry).actualRank}
+                ghost={(row as unknown as ChampionshipEntry).ghostRank}
+                actual={v as number}
               />
             ),
           },

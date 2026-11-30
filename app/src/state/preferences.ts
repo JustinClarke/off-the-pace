@@ -11,7 +11,11 @@ function get<T>(key: string, fallback: T): T {
 }
 
 function set<T>(key: string, value: T): void {
-  localStorage.setItem(PREFIX + key, JSON.stringify(value))
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value))
+  } catch {
+    // Storage blocked or full: preferences are per-viewer conveniences, so carry on without persisting.
+  }
 }
 
 export const preferences = {
@@ -23,6 +27,17 @@ export const preferences = {
 
   get sidebarCollapsed(): boolean { return get('sidebar-collapsed', false) },
   set sidebarCollapsed(v: boolean) { set('sidebar-collapsed', v) },
+
+  // Fan / Engineer view. 'fan' is the default; featureModes holds per-route overrides keyed by path.
+  get viewMode(): string { return get('view-mode', 'fan') },
+  set viewMode(v: string) { set('view-mode', v) },
+
+  get featureModes(): Record<string, string> { return get<Record<string, string>>('feature-modes', {}) },
+  set featureModes(v: Record<string, string>) { set('feature-modes', v) },
+
+  // "Your driver": the favourite's 3-letter code, or null when none is set.
+  get favouriteDriver(): string | null { return get<string | null>('favourite-driver', null) },
+  set favouriteDriver(v: string | null) { set('favourite-driver', v) },
 
   // Query Lab history: most-recent-first, de-duplicated, capped.
   get queryHistory(): string[] { return get<string[]>('query-history', []) },

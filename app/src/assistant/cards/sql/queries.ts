@@ -89,7 +89,7 @@ export const queryCoverageRaces = registerQuery<Record<string, never>, { race_ye
   },
 )
 
-/** TX-01 race-rating columns of mart_race_driver_summary (T + AIR_STATE_FILTER; lineage 3.1). */
+/** TX-01 race-rating columns of mart_race_driver_summary (class T, no air-state filter; traffic kept in the gap, TRAFFIC_IN_GAP; lineage 3.1). */
 export interface RatingRow {
   race_id: string
   driver_id: string
@@ -102,13 +102,30 @@ export interface RatingRow {
   paired_lap_count: number | null
   rating_trust_label: string | null
   ci_unavailable_reason: string | null
+  /**
+   * 2026-11-28 evidence columns. Absent (undefined) or null when the published parquet predates them:
+   * unknown, never 'robust'. Traffic exposure counts and the sensitivity median are TRAFFIC (Q5) and are
+   * deliberately NOT selected here; traffic_sensitivity is read only to pick a qualitative caveat code.
+   */
+  traffic_sensitivity?: string | null
+  gap_evidence?: string | null
 }
+
+const TRAFFIC_COLS = ['traffic_sensitivity', 'gap_evidence']
 
 export const queryRaceRatings = registerQuery<{ race_id: string }, RatingRow[]>('cards.race-ratings', async ({ race_id }) => {
   await reg('mart_race_driver_summary')
+  // The published parquet can predate the traffic columns (until the next export). DuckDB errors on a
+  // missing column, so DESCRIBE first and select NULL for any that is absent: the card then reads
+  // gap_evidence / traffic_sensitivity as null (unknown), never as 'robust'.
+  const have = new Set((await rawQuery<{ column_name: string }>('DESCRIBE mart_race_driver_summary')).map((c) => c.column_name))
+  const traffic = TRAFFIC_COLS.map((c) => {
+    return `${have.has(c) ? c : 'NULL'} AS ${c}`
+  }).join(', ')
   return rawQuery<RatingRow>(
     `SELECT race_id, driver_id, constructor_id, teammate_id, teammate_gap_s, rating_s, ci_low, ci_high,
-            CAST(paired_lap_count AS INTEGER) AS paired_lap_count, rating_trust_label, ci_unavailable_reason
+            CAST(paired_lap_count AS INTEGER) AS paired_lap_count, rating_trust_label, ci_unavailable_reason,
+            ${traffic}
        FROM mart_race_driver_summary WHERE race_id = ? ORDER BY driver_id`,
     [race_id],
   )
@@ -283,5 +300,40 @@ export const queryRaceCircuitFlags = registerQuery<Record<string, never>, RaceCi
   return rawQuery<RaceCircuitFlagRow>(
     `SELECT r.race_id, d.circuit_id, d.calibration_flag
        FROM race_to_track r JOIN dim_circuits d ON d.circuit_key = r.track_id`,
+  )
+})
+
+/**
+ * race.fastest_lap: the quickest valid timed lap of a race, from fct_lap_residuals (one parquet per
+ * season; only lap_time_s, lap_number, driver_id and constructor_id are read, all observed timing
+ * columns, class T). Nothing published carries the official fastest-lap award (FastF1 results have no
+ * such field), so this is "fastest valid timed lap": deleted laps and laps with unreliable timing are
+ * out of the table. It can differ from the award: 2024_22 (Las Vegas) leaves out a lap 1 s quicker
+ * that FastF1 flags as not accurate. A season with no published laps (2026) or a race with none
+ * (2021_12) returns no row, so the card is unavailable with a reason, never a value.
+ */
+export interface FastestLapRow {
+  race_id: string
+  driver_id: string
+  constructor_id: string | null
+  lap_number: number
+  lap_time_s: number
+  /** Valid timed laps in the race (the pool the minimum is taken over). */
+  n_laps: number
+}
+
+export const queryFastestLap = registerQuery<{ race_id: string }, FastestLapRow[]>('cards.race-fastest-lap', async ({ race_id }) => {
+  const season = Number(race_id.split('_')[0])
+  const manifest = await loadManifest()
+  const table = manifest.tables.find((t) => t.name === 'fct_lap_residuals')
+  if (!table?.partitions?.some((p) => p.value === season)) return []
+  const alias = `fct_lap_residuals_${season}`
+  await registerParquet(alias, getTablePath(manifest, 'fct_lap_residuals', season))
+  return rawQuery<FastestLapRow>(
+    `SELECT race_id, driver_id, constructor_id, CAST(lap_number AS INTEGER) AS lap_number, lap_time_s,
+            CAST(COUNT(*) OVER () AS INTEGER) AS n_laps
+       FROM ${alias} WHERE race_id = ? AND lap_time_s IS NOT NULL
+      ORDER BY lap_time_s, lap_number, driver_id LIMIT 1`,
+    [race_id],
   )
 })

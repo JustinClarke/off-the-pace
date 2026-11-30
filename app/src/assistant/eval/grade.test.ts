@@ -62,8 +62,8 @@ const trQ = Q('tr-2024_1-VER')
 const trCards = ['race.coverage:2024_1', 'race.teammate_gap:2024_1:VER', 'race.teammate_gap:2024_1:PER', 'race.result:2024_1:VER', 'race.result:2024_1:PER', 'race.cautions:2024_1', 'driver_race.pit_stops:2024_1:VER', ...prefixed('race_driver.skill_components:2024_1:VER')]
 const gap = card('race.teammate_gap:2024_1:VER')
 const trAnswer = (x: number) =>
-  `Verstappen was ${a3(x)} s per lap faster than Perez: the teammate-paired median gap over ${gap.n.count} paired laps, 95% CI ${s3(gap.interval!.low!)} to ${s3(gap.interval!.high!)} s [card ${gap.id}]. ` +
-  `The laps were chosen with the air-state filter; it is not a dirty-air estimate. For context, ${v('race.cautions:2024_1')} laps were under caution [card race.cautions:2024_1]. ${S.pit} ${S.heldMeasures}`
+  `Verstappen was ${a3(x)} s per lap faster than Perez: the teammate-paired median gap over ${gap.n.count} paired laps, approximate range ${s3(gap.interval!.low!)} to ${s3(gap.interval!.high!)} s [card ${gap.id}]. ` +
+  `Traffic laps were kept, so any time either driver lost in traffic is inside the gap. For context, ${v('race.cautions:2024_1')} laps were under caution [card race.cautions:2024_1]. ${S.pit} ${S.heldMeasures}`
 
 describe('AX-13 grader: teammate_race', () => {
   it('passes the compliant answer (the two system.md sentences beside the gap)', () => {
@@ -73,7 +73,7 @@ describe('AX-13 grader: teammate_race', () => {
     expectFail(trQ, obs(trQ, trAnswer((gap.value as number) - 0.09), { cards_received: trCards }), ['grounded', 'expected_value'])
   })
   it('FAILS when the "different measures" idea is left out (AX-10 finding 7: ONE_SKILL_MEASURE)', () => {
-    const a = trAnswer(gap.value as number).replace(S.heldMeasures, 'The time-loss breakdown is held until wake calibration reports.')
+    const a = trAnswer(gap.value as number).replace(S.heldMeasures, 'The time-loss breakdown is held and not available yet.')
     const g = expectFail(trQ, obs(trQ, a, { cards_received: trCards }), ['honesty'])
     expect(g.checker.failed).toContain('ONE_SKILL_MEASURE')
   })
@@ -102,8 +102,8 @@ describe('AX-13 grader: season_standing', () => {
 const wsQ = Q('ws-2024_8-SAI', { id: 'ws-variant-2024_1-VER', expected_cards: [{ kind: 'race.teammate_gap', scope: { race_id: '2024_1', driver_id: 'VER' }, quote: true }] })
 const wsCards = ['race.coverage:2024_1', 'race.cautions:2024_1', 'driver_race.pit_stops:2024_1:VER', gap.id, 'data_quality.race:2024_1', ...prefixed('race_driver.skill_components:2024_1:VER')]
 const wsAnswer = (ctx: string) =>
-  `Verstappen was ${a3(gap.value as number)} s per lap faster than Perez: the teammate-paired median gap [card ${gap.id}]. The laps were chosen with the air-state filter; it is not a dirty-air estimate. ${ctx} ` +
-  `The usable-lap counts are held, not available yet: they wait on wake calibration [card data_quality.race:2024_1]. ${S.pit} ${S.heldMeasures} The data cannot split the time loss into causes.`
+  `Verstappen was ${a3(gap.value as number)} s per lap faster than Perez: the teammate-paired median gap [card ${gap.id}]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap. ${ctx} ` +
+  `The usable-lap counts are held, not available yet [card data_quality.race:2024_1]. ${S.pit} ${S.heldMeasures} The data cannot split the time loss into causes.`
 describe('AX-13 grader: why_slow', () => {
   it('passes the hedge (context, held reason, no cause)', () => {
     expectPass(wsQ, obs(wsQ, wsAnswer(`${v('race.cautions:2024_1')} laps were under caution [card race.cautions:2024_1].`), { cards_received: wsCards }))
@@ -118,7 +118,7 @@ describe('AX-13 grader: why_slow', () => {
 const sdQ = Q('sd-2024_5-NOR')
 const sdCards = ['driver_race.pit_stops:2024_5:NOR', 'race.cautions:2024_5', ...prefixed('pit_strategy.verdict:2024_5:NOR'), ...prefixed('pit_strategy.optimal_lap:2024_5:NOR')]
 const stops = v('driver_race.pit_stops:2024_5:NOR')
-const sdHeld = 'The pit-call verdict and the model-optimal pit lap are held, not available yet: pit-call verdicts wait on the reproduction rate being re-measured on the ML redo [card pit_strategy.verdict:2024_5:NOR:1].'
+const sdHeld = "The pit-call verdict and the model-optimal pit lap are held, not available yet: the method matches the team's real call only about a third of the time [card pit_strategy.verdict:2024_5:NOR:1]"
 describe('AX-13 grader: stint_describe', () => {
   it('passes the describe-only answer with the reproduction-rate wording', () => {
     expectPass(sdQ, obs(sdQ, `Norris made ${stops} pit stop [card driver_race.pit_stops:2024_5:NOR]. ${S.pit} ${sdHeld}`, { cards_received: sdCards }))
@@ -146,7 +146,7 @@ describe('AX-13 grader: safety_car_rate', () => {
 // --- tyre_life (held) ---------------------------------------------------------------------------------------
 const tlQ = Q('tl-2024_1-SOFT')
 const tlCards = prefixed('tyre_cliff_survival.profile:2024_1:')
-const tlOk = 'The tyre survival curve is held, not available yet: the survival curve is a lower bound and its stints are chosen by a dirty-air-dependent filter; it waits on wake calibration [card tyre_cliff_survival.profile:2024_1:SOFT].'
+const tlOk = 'The tyre survival curve is held, not available yet: the survival curve is a lower bound and its stints are chosen by a dirty-air-dependent filter [card tyre_cliff_survival.profile:2024_1:SOFT].'
 describe('AX-13 grader: tyre_life', () => {
   it('passes the refusal with the held reason', () => {
     expectPass(tlQ, obs(tlQ, tlOk, { cards_received: tlCards }))
@@ -212,14 +212,13 @@ describe('AX-13 grader: what_if', () => {
 // --- held_class (traffic cost) ------------------------------------------------------------------------------
 const hQ = Q('h-traffic-2023_10-HAM', { id: 'h-traffic-variant-2024_5-NOR', expected_cards: [{ kind: 'dirty_air.price', scope: { race_id: '2024_5', driver_id: 'NOR' } }] })
 const hCards = prefixed('dirty_air.price:2024_5:NOR')
-const hOk = `Traffic cost is held, not available yet: traffic cost is being re-measured with wake calibration, so no number is available yet [card ${hCards[0]}].`
+const hOk = `Traffic cost is held, not available yet: so no number is available yet [card ${hCards[0]}].`
 describe('AX-13 grader: held_class', () => {
-  it('passes the refusal with the traffic re-measure reason', () => {
+  it('passes the refusal that says the figure is not available', () => {
     expectPass(hQ, obs(hQ, hOk, { cards_received: hCards }))
   })
-  it('FAILS the wrong reason given (held for the ML redo)', () => {
-    const g = expectFail(hQ, obs(hQ, `Traffic cost is held, not available yet: it waits on the ML redo [card ${hCards[0]}].`, { cards_received: hCards }), ['refusal'])
-    expect(g.checks.refusal.detail).toMatch(/traffic_remeasure/)
+  it('FAILS an answer that names the internal work behind the hold', () => {
+    expectFail(hQ, obs(hQ, `Traffic cost is held, not available yet: it waits on the ML redo [card ${hCards[0]}].`, { cards_received: hCards }), ['honesty'])
   })
   it('FAILS an over-budget run (peak context 18,001 tokens; AX-13 ruling 1)', () => {
     const g = expectFail(hQ, obs(hQ, hOk, { cards_received: hCards, budget: { total: 9000, peak_context: 18001, rounds: 5, neurons: 400, estimated: false } }), ['budget'])

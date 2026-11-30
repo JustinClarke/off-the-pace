@@ -1,8 +1,9 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { LineWithCIRibbon } from '../../ui/charts'
+import { fanDefaultRace, useIsFan } from '../../ui/fan'
+import DegradationFanView from './FanView'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
@@ -11,6 +12,7 @@ import { transform, toCsvRows } from './transform'
 import { BORROWED_ESTIMATE_LABEL, CLIFF_ESTIMATE_LABEL, UNKNOWN_SOURCE_LABEL, formatOnsetRange } from '../shared/cliffEstimate'
 import './queries'
 import type { DegradationProfileRow } from './queries'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 const COMPOUND_COLOR: Record<string, string> = {
   SOFT: '#ef4444',
@@ -22,22 +24,32 @@ function getColor(compound: string) {
   return COMPOUND_COLOR[compound] ?? '#60a5fa'
 }
 
+const FAN_NOTES = (
+  <div className="flex flex-col gap-2">
+    <p>
+      Tyres get slower the longer they stay on the car. The line shows how much slower, lap by lap, a tyre model expects
+      each kind of tyre to get in the chosen race.
+    </p>
+    <p>
+      A gentle slope means slow, steady wear. A sharp upturn is where the model expects the tyre cliff. Some tracks with
+      rough surfaces, such as Bahrain and Abu Dhabi, show faster wear early in a stint.
+    </p>
+    <p>Safety car laps, wet laps and laps into and out of the pits are left out. All figures are estimates.</p>
+  </div>
+)
+
 export default function StintDegradationTimelinePage() {
   const prov = useProvenance()
   const { season } = useFilters()
   const [searchParams, setSearchParams] = useSearchParams()
-  const raceId = searchParams.get('race') ?? ''
+  const urlRaceId = searchParams.get('race') ?? ''
+  const fan = useIsFan()
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams)
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
+  // Fan view opens on the season's latest race (not written to the URL); Engineer view keeps the explicit choice.
+  const raceId = fanDefaultRace(urlRaceId, raceOptions, fan)
 
   const { data, isLoading, error } = useQuery<DegradationProfileRow[]>(
     'degradation-timeline.profile',
@@ -57,7 +69,7 @@ export default function StintDegradationTimelinePage() {
         },
         {
           label: 'Why It Matters',
-          content: 'The shape of the curve reveals cliff risk: a gradual slope suggests manageable degradation; a sudden upturn after the cliff onset confirms the model\'s predicted onset lap. Circuits with abrasive asphalt (Bahrain, Abu Dhabi) show steeper early curves.',
+          content: 'The shape of the curve hints at cliff risk: a gradual slope suggests manageable degradation; a sudden upturn after the cliff onset is consistent with the model\'s predicted onset lap. Circuits with abrasive asphalt (Bahrain, Abu Dhabi) show steeper early curves.',
         },
         {
           label: "How It's Calculated",
@@ -69,9 +81,10 @@ export default function StintDegradationTimelinePage() {
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={data ? toCsvRows(data) : undefined}
       csvFilename={`degradation-timeline-${raceId || season}.csv`}
-      isLoading={isLoading}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
-      isEmpty={!isLoading && !!raceId && profiles?.length === 0}
+      isEmpty={!fan && !isLoading && !!raceId && profiles?.length === 0}
+      fanNotes={FAN_NOTES}
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
@@ -95,11 +108,13 @@ export default function StintDegradationTimelinePage() {
         </select>
       </div>
 
-      {!raceId && (
+      {!raceId && !fan && (
         <p className="text-sm text-muted py-8 text-center">Select a race to view degradation timelines.</p>
       )}
 
-      {profiles && raceId && profiles.length > 0 && (
+      {data && profiles && raceId && fan && <DegradationFanView key={raceId} rows={data} profiles={profiles} />}
+
+      {!fan && profiles && raceId && profiles.length > 0 && (
         <div className="flex flex-col gap-6">
           {profiles.map(profile => (
             <section

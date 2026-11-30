@@ -12,7 +12,8 @@ const chart: StoredChart = {
 describe('ChartCard', () => {
   it('shows label and n, and a hidden table of the points', () => {
     const { container } = render(<ChartCardView chart={chart} />)
-    expect(screen.getByText('computed_not_card')).toBeTruthy()
+    expect(screen.getByText('Calculated from published data')).toBeTruthy()
+    expect(screen.queryByText('computed_not_card')).toBeNull()
     expect(screen.getByText(/LEC: n = 2/)).toBeTruthy()
     expect(screen.getByText(/SAI: n = 1/)).toBeTruthy()
     const rows = container.querySelectorAll('table.sr-only tbody tr')

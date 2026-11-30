@@ -27,6 +27,8 @@ export interface DrawerRuntime {
   catalogueVersion: string
   newDispatcher(): Dispatcher
   loopDeps(model: ModelClient, dispatcher: Dispatcher): LoopDeps
+  /** Driver and team rows, for the render-time name check. */
+  entities: readonly EntityRow[]
 }
 
 let loading: Promise<DrawerRuntime> | null = null
@@ -96,6 +98,7 @@ async function build(): Promise<DrawerRuntime> {
     catalogueVersion: a.catalogue_version,
     newDispatcher,
     // system and toolsJson feed only the budget meter (the Worker injects the real ones).
-    loopDeps: (model, dispatcher) => ({ model, dispatcher, store, system: '', toolsJson: JSON.stringify(tools), specs: registry }),
+    loopDeps: (model, dispatcher) => ({ model, dispatcher, store, system: '', toolsJson: JSON.stringify(tools), specs: registry, entities }),
+    entities,
   }
 }

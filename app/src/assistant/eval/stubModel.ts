@@ -8,14 +8,15 @@ import systemMd from '../prompt/system.md?raw'
 import type { ScriptContext, ScriptEntry, ScriptStep } from '../core/modelClient'
 import type { ModelRequest } from '../core/types'
 import type { Question } from './questions'
+import { raceGapAnswer } from '../prompt/raceGapAnswer'
 
-type Proj = { id: string; m: string; v: number | string | boolean | null; u: string | null; lbl: string; n: string; iv: [number, number, string] | null; cav: string[]; pg?: string | null; why?: string }
+type Proj = { by?: string; lap?: number; t?: string; ev?: string; adj?: boolean; vs?: string; id: string; m: string; v: number | string | boolean | null; u: string | null; lbl: string; n: string; iv: [number, number, string] | null; cav: string[]; pg?: string | null; why?: string }
 type Call = { name: string; arguments: Record<string, unknown> }
 
 /** The two teammate_race sentences quoted in system.md's Refusals paragraph. */
 export function systemSentences(md: string = systemMd): { pit: string; heldMeasures: string } {
   const pit = /then say: "([^"]+)"/.exec(md)?.[1]
-  const heldMeasures = /only that sentence and this one: "([^"]+)"/.exec(md)?.[1]
+  const heldMeasures = /A teammate_race answer adds only: "([^"]+)"/.exec(md)?.[1]
   if (!pit || !heldMeasures) throw new Error('system.md no longer quotes the teammate_race sentences')
   return { pit, heldMeasures }
 }
@@ -72,6 +73,10 @@ export const STUB_PLANS: Record<string, StubPlan> = {
   'ws-2023_10-HAM': { rounds: [[bundle('why_slow', { race_id: '2023_10', driver_id: 'HAM' })]], who: 'Hamilton' },
   'sd-2024_1-VER': { rounds: [[bundle('stint_describe', { race_id: '2024_1', driver_id: 'VER' })]], who: 'Verstappen' },
   'sd-2024_5-NOR': { rounds: [[bundle('stint_describe', { race_id: '2024_5', driver_id: 'NOR' })]], who: 'Norris' },
+  'fl-2024_1': { rounds: [[bundle('race_facts', { race_id: '2024_1' })]] },
+  'rw-2023_20': { rounds: [[bundle('race_facts', { race_id: '2023_20' })]] },
+  'fl-who-2024_1': { rounds: [[bundle('race_facts', { race_id: '2024_1' })]] },
+  'rw-lookup-2023_20': { rounds: [[lv('race', 'Sao Paulo', { season: 2023 })], [kinds(['race.winner'], { race_id: '2023_20' })]] },
   'sc-all': { rounds: [[bundle('safety_car_rate', {})]] },
   'sc-2018': { rounds: [[bundle('safety_car_rate', { season: 2018 })]] },
   'x-sc-monaco': { rounds: [[bundle('safety_car_rate', {})]], reasons: ['pooled_only'] },
@@ -158,8 +163,8 @@ export const STUB_PLANS: Record<string, StubPlan> = {
   'h-party-2020': { rounds: [[kinds(['party_mode.season'], { season: 2020, constructor_id: 'Mercedes' })]] },
 }
 
-// The ML prediction band has no card kind yet (pending AX-17): the playbook's held reason, in plain words.
-REASON_SENTENCES.ml_band = 'Model prediction bands are held: they are not published yet and wait on the ML redo, so I have no predicted lap time to give.'
+// The ML prediction band has no card kind yet (pending AX-17).
+REASON_SENTENCES.ml_band = 'Model prediction bands are held: they are not published yet, so I have no predicted lap time to give.'
 
 // ---------------------------------------------------------------------------------------------------
 // Answer composition from the tool results.
@@ -194,13 +199,12 @@ const kindOf = (id: string) => id.split(':')[0]
 
 /** The held reason in plain words, with no number (a refusal never states one). */
 export function plainReason(kind: string, why: string): string {
-  if (/re-measured|dirty-air calibration/i.test(why) && kind === 'dirty_air.price') return 'traffic cost is being re-measured with wake calibration, so no number is available yet'
-  if (/AX-18|reproduction rate/i.test(why)) return 'pit-call verdicts wait on the reproduction rate being re-measured on the ML redo'
-  if (/ML redo/i.test(why)) return 'it waits on the ML redo'
-  if (/survival curve/i.test(why)) return 'the survival curve is a lower bound and its stints are chosen by a dirty-air-dependent filter; it waits on wake calibration'
-  if (/ghost-car pace/i.test(why))
-    return 'it is built on ghost-car pace, which includes the unvalidated dirty-air term, and waits on wake calibration; when published it is a statistical, expected-value reconstruction, not a simulation'
-  return 'it includes the unvalidated dirty-air term and waits on wake calibration'
+  if (kind === 'dirty_air.price') return 'traffic cost is not available yet'
+  if (kind.startsWith('pit_strategy.') || /reproduction rate/i.test(why))
+    return "pit-call verdicts are not published because the method matches the team's real call only about a third of the time"
+  if (/survival curve|lower bound/i.test(why)) return 'the survival curve is a lower bound and is not published yet'
+  if (/ghost-car pace/i.test(why)) return 'it is not published yet; when published it is a statistical, expected-value reconstruction, not a simulation'
+  return 'it is not published yet'
 }
 
 const abs3 = (x: number) => Math.abs(x).toFixed(3)
@@ -248,19 +252,17 @@ function liveSentence(p: Proj, who: string | undefined, focus: string | undefine
   const subject = who ?? p.id.split(':')[2] ?? 'the driver'
   const isFocus = !focus || p.id.split(':')[2] === focus
   switch (kind) {
-    case 'race.teammate_gap': {
-      if (!isFocus) return null
-      if (p.v === null) return `There is no reliable gap for ${subject} against his teammate here: no value ${cite(p.id)}. The card says: ${p.why ?? 'unavailable'}.`
-      const v = p.v as number
-      const n = nCount(p)
-      return (
-        `${subject} was ${abs3(v)} s per lap ${v < 0 ? 'faster' : 'slower'} than his teammate: the teammate-paired median gap over ${n} paired laps${ivText(p)} ${cite(p.id)}.` +
-        (n < 12 ? ' It rests on few paired laps, so read it as directional.' : '')
-      )
-    }
+    case 'race.teammate_gap':
+      // The fan-facing sentence system.md asks for (prompt/raceGapAnswer.ts), traffic sentence included.
+      return isFocus ? raceGapAnswer(p, subject) : null
     case 'race.result':
       if (!isFocus || typeof p.v !== 'number') return null
       return `${subject} finished in position ${p.v} ${cite(p.id)}.`
+    case 'race.winner':
+      // The card's own driver code, never a name the stub could get wrong.
+      return typeof p.v === 'string' ? `The race was won by ${p.v} ${cite(p.id)}.` : null
+    case 'race.fastest_lap':
+      return typeof p.v === 'number' && p.by ? `${p.by} set the fastest valid timed lap, ${p.t ?? fmtValue(p.v)}${p.lap ? ` on lap ${p.lap}` : ''} ${cite(p.id)}.` : null
     case 'race.cautions':
       return typeof p.v === 'number' ? `For context, ${p.v} of ${nCount(p)} laps were under caution ${cite(p.id)}; a count of laps does not explain the gap.` : null
     case 'race.coverage':
@@ -314,7 +316,7 @@ export function composeAnswer(_q: Question, plan: StubPlan, req: ModelRequest, c
       )
     }
   }
-  if (live.some((c) => c.cav.includes('AIR_STATE_FILTER'))) out.push('The laps were chosen with the air-state filter (traffic laps left out); it is not a dirty-air estimate.')
+  if (live.some((c) => c.cav.includes('AIR_STATE_FILTER'))) out.push('It is not a dirty-air estimate.')
   if (live.some((c) => kindOf(c.id) === 'race_control.pooled_rate')) out.push('The data shows no reliable difference between circuits, so the rate is pooled, not a per-circuit figure.')
 
   // Pit stops present -> the system.md pit sentence.

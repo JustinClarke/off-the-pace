@@ -32,6 +32,11 @@ describe('toCsvRows', () => {
     expect(csv[0].cliff_flag_pct).toBe('9.7')
   })
 
+  it('writes an empty cell for a measure with no value, never 0', () => {
+    const [row] = toCsvRows([mkRow('VER', { avg_push_residual: null, cliff_flag_pct: null })])
+    expect(row).toMatchObject({ avg_push_residual_s: '', cliff_flag_pct: '' })
+  })
+
   it('includes all expected keys', () => {
     const csv = toCsvRows([mkRow('HAM')])
     expect(Object.keys(csv[0])).toEqual([

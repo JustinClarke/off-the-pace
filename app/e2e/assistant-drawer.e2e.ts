@@ -12,7 +12,9 @@ const MODE = process.env.AX14_E2E
 test.skip(MODE !== 'on' && MODE !== 'off', 'set AX14_E2E=on (flag-on build, finalized export) or AX14_E2E=off (flag-off build)')
 
 const WORKER = '**/mock-worker/v1/chat'
-const OPENER = 'VER made 2 stops in the 2024 opener (driver_race.pit_stops:2024_1:VER), and his 2024 era rating is -0.357 s. He also gained 7.77 s.'
+const OPENER = 'VER made 2 stops in the 2024 opener (driver_race.pit_stops:2024_1:VER), and his 2024 era rating is -0.357 s.'
+/** An invented race, as the local model once wrote it: no source gives the medium tyre, three stops or these laps. */
+const INVENTED = 'Verstappen ran a three-stop race on soft, medium and hard tyres, pitting on laps 14, 29 and 44.'
 
 interface Seen {
   headers: Record<string, string>
@@ -63,7 +65,7 @@ async function mockWorker(page: Page, answer: Answer, seen: Seen[] = [], calls?:
 
 async function openDrawer(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await page.getByRole('button', { name: 'Ask the data', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Ask the assistant' })).toBeVisible()
 }
 
@@ -83,7 +85,7 @@ if (MODE === 'off') {
     page.on('request', (r) => requests.push(r.url()))
     await page.goto('/')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Ask the data', exact: true })).toHaveCount(0)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(requests.filter((u) => /mock-worker|workers\.dev|challenges\.cloudflare|assistant\/cards|AssistantLauncher|ChatDrawer/i.test(u))).toEqual([])
   })
@@ -91,41 +93,83 @@ if (MODE === 'off') {
 
 if (MODE === 'on') {
   test.describe('assistant drawer (flag on, Worker mocked)', () => {
-    test('opens from the launcher; a canned answer shows chips, a struck number and a note; a chip link lands on its page', async ({ page }) => {
+    test('opens from the launcher; a canned answer shows marked numbers; a source link lands on its page', async ({ page }) => {
       test.setTimeout(180_000)
       const seen: Seen[] = []
       await mockWorker(page, OPENER, seen)
       await page.goto('/')
       // nothing assistant-related is fetched before the drawer is used
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await page.getByRole('button', { name: 'Ask', exact: true }).click()
+      await page.getByRole('button', { name: 'Ask the data', exact: true }).click()
       await ask(page)
 
-      const stops = page.getByRole('link', { name: /^2, measured/ })
+      const stops = page.getByRole('button', { name: /^2 stops, measured/ })
       await expect(stops).toBeVisible({ timeout: 120_000 })
-      // Two chips (2 stops; -0.357 modelled), one struck number (7.77)
-      const era = page.getByRole('link', { name: /^-0\.357.*modelled/ })
+      // Two numbers (2 stops; -0.357 estimate)
+      const era = page.getByRole('button', { name: /^-0\.357 s, estimate/ })
       await expect(era).toBeVisible()
       expect(await era.getAttribute('style')).toContain('repeating-linear-gradient')
-      await expect(page.getByTestId('struck-number')).toHaveText(/7\.77/)
-      await expect(page.getByTestId('ungrounded-note')).toContainText('not backed by a card or a query result')
+      await expect(page.getByTestId('struck-number')).toHaveCount(0)
+      await expect(page.getByTestId('withheld-answer')).toHaveCount(0)
+      // The citation the model wrote is not shown, and Sources starts closed
+      await expect(page.getByTestId('answer-text')).not.toContainText('driver_race.pit_stops')
+      await expect(page.getByTestId('sources')).not.toHaveAttribute('open', /.*/)
       // The Worker saw the catalogue version, then the ticket from round 1
       expect(seen[0].headers['x-catalogue-version']).toMatch(/^[0-9a-f]{16,}$/)
       expect(seen[0].headers['x-question-ticket']).toBeUndefined()
       expect(seen[1].headers['x-question-ticket']).toBe('T1')
       if (process.env.AX14_DEBUG) console.log('TOOL RESULT', seen[1].lastTool)
 
-      // Details popover
-      await page.getByRole('button', { name: 'Details for 2', exact: true }).click()
-      await expect(page.getByTestId('chip-details')).toContainText('driver_race.pit_stops:2024_1:VER')
+      // Source panel, opened from the keyboard: who and what, no card id
+      await stops.focus()
+      await page.keyboard.press('Enter')
+      const panel = page.getByTestId('chip-details')
+      await expect(panel).toContainText('Max Verstappen')
+      await expect(panel).toContainText('Pit stops and tyres')
+      await expect(panel).not.toContainText('driver_race')
 
-      // The chip link lands on the pit-gantt page with the race selected
-      await stops.click()
+      // Its link lands on the pit-gantt page with the race selected
+      await panel.getByRole('link', { name: 'Open the page that explains it' }).click()
       await expect(page).toHaveURL(/\/tyre-strategy\/pit-gantt\?.*race_id=2024_1/)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const sel = page.locator('select', { has: page.locator('option[value="2024_1"]') }).first()
       await expect(sel).toHaveValue('2024_1', { timeout: 60_000 })
     })
+
+    for (const [name, looksUp] of [
+      ['with cards fetched', true],
+      ['with no tool call', false],
+    ] as const) {
+      test(`an invented answer ${name} is withheld: one plain message, none of the draft anywhere, not sent back as history`, async ({ page }) => {
+        test.setTimeout(180_000)
+        const seen: Seen[] = []
+        const sent: string[] = []
+        page.on('request', (r) => {
+          if (r.url().includes('/mock-worker/')) sent.push(r.postData() ?? '')
+        })
+        if (looksUp) await mockWorker(page, INVENTED, seen)
+        else await page.route(WORKER, (route) => route.fulfill({ json: { message: { role: 'assistant', content: INVENTED }, ticket: 'T1' } }))
+        await openDrawer(page)
+        await ask(page, 'what was max verstappens pit strategy for Bahrain 2024')
+        const box = page.getByTestId('withheld-answer')
+        await expect(box).toBeVisible({ timeout: 120_000 })
+        await expect(box.locator('p')).toHaveCount(1)
+        await expect(box).toContainText('not showing it')
+        const dialog = page.getByRole('dialog')
+        // Neither on the page (text or attributes) nor in the accessibility tree.
+        expect(await page.content()).not.toMatch(/three-stop|medium and hard|laps 14/)
+        expect(await dialog.ariaSnapshot()).not.toMatch(/three-stop|medium and hard|laps 14/)
+        await expect(page.getByTestId('answer-text')).toHaveCount(0)
+        await expect(page.getByTestId('struck-number')).toHaveCount(0)
+        // Try again asks the same question afresh: the next first round carries no earlier turn.
+        const before = sent.length
+        await box.getByRole('button', { name: 'Try again' }).click()
+        await expect.poll(() => sent.length, { timeout: 120_000 }).toBeGreaterThan(before)
+        const first = JSON.parse(sent[before]) as { messages: { role: string; content: string }[] }
+        expect(first.messages.map((m) => m.role)).toEqual(['user'])
+        expect(sent[before]).not.toMatch(/three-stop/)
+      })
+    }
 
     // AX-14 ruling 4: a chip whose card is scoped to a driver lands on the page with the race AND the driver selected.
     test('a driver-scoped chip link lands with the race and the driver selected', async ({ page }) => {
@@ -142,9 +186,10 @@ if (MODE === 'on') {
       )
       await openDrawer(page)
       await ask(page, 'Where did VER lose time in the opener?')
-      const link = page.getByRole('link', { name: /open the page that explains it/ }).first()
-      await expect(link).toBeVisible({ timeout: 120_000 })
-      await link.click()
+      const number = page.getByTestId('number-chip').first()
+      await expect(number).toBeVisible({ timeout: 120_000 })
+      await number.click()
+      await page.getByTestId('chip-details').getByRole('link', { name: 'Open the page that explains it' }).click()
       await expect(page).toHaveURL(/\/lap-decomposition\/race-lost\?/)
       const q = new URL(page.url()).searchParams
       expect(q.get('race')).toBe('2024_1')
@@ -156,9 +201,9 @@ if (MODE === 'on') {
 
     test('keyboard only: open, type, send, Escape closes and focus returns to the launcher; roles and names are exposed', async ({ page }) => {
       test.setTimeout(180_000)
-      await mockWorker(page, 'Nothing to add.')
+      await mockWorker(page, 'I have no data for that.')
       await page.goto('/')
-      const opener = page.getByRole('button', { name: 'Ask', exact: true })
+      const opener = page.getByRole('button', { name: 'Ask the data', exact: true })
       await opener.focus()
       await page.keyboard.press('Enter')
       const dialog = page.getByRole('dialog', { name: 'Ask the assistant' })
@@ -177,7 +222,7 @@ if (MODE === 'on') {
       await page.getByLabel('Your question').focus()
       await page.keyboard.type('anything')
       await page.keyboard.press('Enter')
-      await expect(page.getByText('Nothing to add.')).toBeVisible({ timeout: 120_000 })
+      await expect(page.getByText('I have no data for that.')).toBeVisible({ timeout: 120_000 })
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await expect(opener).toBeFocused()
@@ -191,7 +236,7 @@ if (MODE === 'on') {
         await openDrawer(page)
         await noHorizontalScroll(page)
         await ask(page)
-        await expect(page.getByTestId('struck-number')).toBeVisible({ timeout: 120_000 })
+        await expect(page.getByRole('button', { name: /^2 stops, measured/ })).toBeVisible({ timeout: 120_000 })
         await noHorizontalScroll(page)
         const box = await page.getByRole('dialog').boundingBox()
         expect(box!.x).toBeGreaterThanOrEqual(0)

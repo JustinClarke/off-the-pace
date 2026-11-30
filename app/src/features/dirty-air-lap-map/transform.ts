@@ -14,6 +14,9 @@ const AIR_STATE_COLOR: Record<string, string> = {
   drs_train: 'rgb(180,83,9)',
 }
 
+/** A lap with no air reading: never drawn in the free-air colour. */
+export const NO_READING_COLOR = 'rgb(100,116,139)'
+
 export function transform(rows: LapAirStateRow[]): LapAirHeatmap {
   if (!rows.length) return { xLabels: [], yLabels: [], cells: [] }
 
@@ -45,8 +48,12 @@ export function transform(rows: LapAirStateRow[]): LapAirHeatmap {
     cells.push({
       x,
       y,
-      value: r.dirty_air_thermal_load_surface,
-      color: AIR_STATE_COLOR[r.air_state_dominant] ?? AIR_STATE_COLOR.free_air,
+      // The colour carries the air state; the value is not drawn. NaN (not null) keeps a lap with a known state
+      // coloured when only its load is missing, without writing a 0 for it.
+      value: r.dirty_air_thermal_load_surface ?? Number.NaN,
+      color: r.air_state_dominant == null
+        ? NO_READING_COLOR
+        : AIR_STATE_COLOR[r.air_state_dominant] ?? AIR_STATE_COLOR.free_air,
     })
   }
 
@@ -57,8 +64,8 @@ export function toCsvRows(rows: LapAirStateRow[]): Record<string, unknown>[] {
   return rows.map(r => ({
     driver_id: r.driver_id,
     lap_number: r.lap_number,
-    air_state_dominant: r.air_state_dominant,
-    dirty_air_thermal_load_surface: r.dirty_air_thermal_load_surface.toFixed(4),
+    air_state_dominant: r.air_state_dominant ?? '',
+    dirty_air_thermal_load_surface: r.dirty_air_thermal_load_surface != null ? r.dirty_air_thermal_load_surface.toFixed(4) : '',
     gap_ahead_min_s: r.gap_ahead_min_s != null ? r.gap_ahead_min_s.toFixed(2) : '',
   }))
 }

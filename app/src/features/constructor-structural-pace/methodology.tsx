@@ -7,7 +7,7 @@ export const methodologyContent = (
     <p>
       Constructor structural pace comes from <strong>int_constructor_structural_pace</strong> (race)
       and <strong>int_constructor_structural_pace_qualifying</strong>: a fixed-effects panel
-      regression isolates each team's car contribution to lap time after controlling for driver
+      regression estimates each team's car contribution to lap time after controlling for driver
       skill, tyre state, fuel, and ambient conditions.
     </p>
     <p className="mt-2">

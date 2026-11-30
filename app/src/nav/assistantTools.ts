@@ -9,7 +9,7 @@ import generated from './pageSummaries.generated.json'
 
 /** Shipped routes with a concrete path. Dynamic routes (":param") are excluded: nothing resolves them. */
 /** Table-shipped routes that the built app renders as a "coming soon" stub: never navigable. */
-const STUB_ROUTES: readonly string[] = ['/race-craft']
+const STUB_ROUTES: readonly string[] = []
 export const shippedRoutes = routes.filter(
   (r) => r.shipped !== false && !r.path.includes(':') && !STUB_ROUTES.includes(r.path),
 )
@@ -37,6 +37,7 @@ export const routeToPageId: Record<string, string> = {
   '/aero/lap-map': 'dirty-air-lap-map',
   '/aero/track-evolution': 'track-evolution',
   '/aero/field-pace': 'field-pace-curve',
+  '/race-craft': 'families/race-craft',
   '/race-craft/race-control': 'race-control',
   '/drivers': 'families/drivers',
   '/drivers/ratings-timeline': 'era-ratings-timeline',

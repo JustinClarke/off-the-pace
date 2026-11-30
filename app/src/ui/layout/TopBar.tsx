@@ -1,8 +1,12 @@
 // Top navigation bar: mobile menu button (below lg), brand title (every route except home),
-// EngineStatus indicator, theme toggle.
+// EngineStatus indicator, the global season picker (data routes only), theme toggle.
 import { Link, useLocation } from 'react-router-dom'
 import { useTheme } from '../../state/ThemeContext'
 import EngineStatus from './EngineStatus'
+import SeasonPicker from './SeasonPicker'
+import SearchPalette from './SearchPalette'
+import ModeToggle from '../ModeToggle'
+import { setSiteMode, useSiteMode } from '../../state/viewMode'
 
 interface TopBarProps {
   /** Opens the mobile nav drawer. Only wired up below the lg breakpoint. */
@@ -12,6 +16,7 @@ interface TopBarProps {
 export default function TopBar({ onMenuClick }: TopBarProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const { pathname } = useLocation()
+  const siteMode = useSiteMode()
   // Home already carries a large "Off The Pace" hero, so the brand is redundant there.
   const showBrand = pathname !== '/'
 
@@ -37,12 +42,15 @@ export default function TopBar({ onMenuClick }: TopBarProps) {
                 <path d="M12 7.5v9M8 9.5l8 5M16 9.5l-8 5" strokeWidth="1.1" opacity="0.55" />
               </svg>
             </span>
-            <span className="truncate text-sm font-bold tracking-tight">Off The Pace</span>
+            <span className="hidden truncate text-sm font-bold tracking-tight sm:inline">Off The Pace</span>
           </Link>
         )}
         <EngineStatus />
       </div>
-      <div className="flex items-center gap-2 ml-auto">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <SearchPalette />
+        <ModeToggle value={siteMode} onChange={setSiteMode} label="View mode (site default)" />
+        <SeasonPicker />
         <button
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
           className="-mr-1.5 inline-flex h-10 w-10 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-[rgb(var(--color-text))] transition-colors text-base"

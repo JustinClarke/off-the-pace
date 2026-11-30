@@ -3,11 +3,16 @@ import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import ChampionshipChart from './ChampionshipChart'
+import { useIsFan } from '../../ui/fan'
+import ChampionshipFanView from './FanView'
+import ChampionshipFanNotes from './fanNotes'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { transform, toCsvRows } from './transform'
 import './queries'
+import { TryChips } from '../shared/tryChips'
+import { defaultTeam, pickTeamChips } from '../shared/tryOptions'
 
 function Select({
   label,
@@ -45,8 +50,9 @@ function Select({
 export default function CounterfactualChampionshipPage() {
   const prov = useProvenance()
   const { season } = useFilters()
+  const fan = useIsFan()
   const [searchParams, setSearchParams] = useSearchParams()
-  const hostConstructorId = searchParams.get('constructor') ?? ''
+  const urlConstructorId = searchParams.get('constructor') ?? ''
 
   const setConstructor = (v: string) =>
     setSearchParams(p => { v ? p.set('constructor', v) : p.delete('constructor'); return p }, { replace: true })
@@ -69,6 +75,9 @@ export default function CounterfactualChampionshipPage() {
     label: c.host_constructor_id,
   }))
 
+  // An explicit ?constructor wins; otherwise open on a well-known team in this season's list (not written to the URL).
+  const hostConstructorId = urlConstructorId || defaultTeam(constructorOptions)
+  const chips = pickTeamChips(constructorOptions, 3, String(season))
   const ready = Boolean(hostConstructorId)
   const { data, isLoading, error } = useQuery<Parameters<typeof transform>[0]>(
     'counterfactual-championship.data',
@@ -81,15 +90,15 @@ export default function CounterfactualChampionshipPage() {
   return (
     <FeaturePage
       title="Counterfactual Championship"
-      hook="The ghost car model taken to its logical conclusion. Place every driver in one chosen team's car for the entire season and re-run the championship revealing how much of the WDC and WCC was the driver versus the machinery."
+      hook="The ghost car model taken to its logical conclusion. Place every driver in one chosen team's car for the entire season and re-run the championship estimating how much of the WDC and WCC was the driver versus the machinery."
       badges={[
         {
           label: 'What It Means',
-          content: 'In a 2023 Williams, Verstappen finishes where his talent alone stripped of Red Bull\'s 1.2 s/lap advantage can take him.',
+          content: 'Put Verstappen in a 2023 Williams and the model estimates where he would have finished without Red Bull\'s car advantage. An estimate, not a verdict.',
         },
         {
           label: 'Why It Matters',
-          content: 'A full-season aggregation of the ghost car model is the most rigorous answer to "who is actually the best driver on the grid?" that pure statistics can produce.',
+          content: 'A full-season aggregation of the ghost car model gives a model-based estimate of who might be the strongest driver on the grid. It is an estimate, not a verdict.',
         },
         {
           label: "How It's Calculated",
@@ -98,6 +107,8 @@ export default function CounterfactualChampionshipPage() {
       ]}
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
+      fanNotes={<ChampionshipFanNotes />}
+      fanEmptyHint="Try another team or season."
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={result ? toCsvRows(result.ghostStandings) : undefined}
       csvFilename={`counterfactual-championship-${season}-${hostConstructorId || 'all'}.csv`}
@@ -105,6 +116,7 @@ export default function CounterfactualChampionshipPage() {
       error={error}
       isEmpty={ready && result?.ghostStandings.length === 0}
     >
+      <TryChips chips={chips} value={hostConstructorId} onSelect={setConstructor} />
       <div className="flex flex-wrap gap-4 mb-6">
         <Select
           label="Host constructor"
@@ -114,10 +126,16 @@ export default function CounterfactualChampionshipPage() {
           disabled={consLoading}
         />
       </div>
-      {!ready && (
+      {!ready && !fan && (
         <p className="text-sm text-muted py-6">Select a host constructor to run the counterfactual championship.</p>
       )}
-      {result && result.ghostStandings.length > 0 && (
+      {!ready && fan && (
+        <p className="py-6 text-[15px] text-muted">{consLoading ? 'Loading the teams for this season.' : 'No team cars to compare for this season. Try another season.'}</p>
+      )}
+      {result && result.ghostStandings.length > 0 && fan && (
+        <ChampionshipFanView data={result.ghostStandings} coverageWarning={result.coverageWarning} season={season} constructorId={hostConstructorId} />
+      )}
+      {result && result.ghostStandings.length > 0 && !fan && (
         <ChampionshipChart data={result.ghostStandings} coverageWarning={result.coverageWarning} />
       )}
     </FeaturePage>

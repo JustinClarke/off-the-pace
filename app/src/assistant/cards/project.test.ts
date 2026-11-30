@@ -18,6 +18,14 @@ describe('AX-01 toModelProjection', () => {
     for (const banned of ['route', 'params', 'source_columns', 'versions']) expect(text).not.toContain(banned)
   })
 
+  it('pit stops and cautions carry their own text, so the model can give the laps and tyres; other kinds do not', () => {
+    const stops = makeCard({ kind: 'driver_race.pit_stops', value: '2', unit: 'stops', display: '2 stops (laps 17, 37); SOFT-HARD-SOFT' })
+    expect(toModelProjection(stops).detail).toBe('2 stops (laps 17, 37); SOFT-HARD-SOFT')
+    expect(estimateTokens(JSON.stringify(toModelProjection(stops)))).toBeLessThanOrEqual(70)
+    expect(toModelProjection(makeCard({ kind: 'race.cautions', display: 'x'.repeat(400) })).detail!.length).toBeLessThanOrEqual(120)
+    expect(toModelProjection(makeCard({ kind: 'race.result', display: 'P1' }))).not.toHaveProperty('detail')
+  })
+
   it('uses the compact keys of design 2.2', () => {
     const p = toModelProjection(validCards[1])
     expect(p).toEqual({
@@ -36,8 +44,11 @@ describe('AX-01 toModelProjection', () => {
   it('adds why only when the value is null', () => {
     expect(toModelProjection(validCards[0])).not.toHaveProperty('why')
     expect(toModelProjection(validCards[5]).why).toBe('no paired teammate lap this season')
-    const why = toModelProjection(validCards[6]).why ?? ''
-    expect(why).toMatch(/^PIT_CALL_REPRODUCTION_RATE/)
+    // A held reason is developer text: the model gets the plain sentence, whole.
+    const held = toModelProjection(validCards[6]).why ?? ''
+    expect(held).toBe('Pit-call results are not available yet.')
+    // A long unavailable reason is clipped to 64 characters.
+    const why = toModelProjection(makeCard({ value: null, label: 'unavailable', unavailable_reason: 'no value '.repeat(20) })).why ?? ''
     expect(why.length).toBeLessThanOrEqual(64)
     expect(why.endsWith('…')).toBe(true)
   })

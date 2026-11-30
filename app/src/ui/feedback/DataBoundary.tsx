@@ -3,6 +3,7 @@ import { ReactNode } from 'react'
 import { ChartSkeleton } from './Skeleton'
 import { ErrorBoundary } from './ErrorBoundary'
 import EmptyState from './EmptyState'
+import { FanEmpty, FanError, FanLoading, FanStartAgain } from '../fan/FanStates'
 
 interface DataBoundaryProps {
   isLoading: boolean
@@ -10,9 +11,18 @@ interface DataBoundaryProps {
   isEmpty?: boolean
   children: ReactNode
   skeletonHeight?: number
+  /** Fan view: plain-English loading, empty and error states. Engineer callers leave it unset. */
+  fan?: boolean
+  fanEmptyHint?: string
 }
 
-export default function DataBoundary({ isLoading, error, isEmpty, children, skeletonHeight }: DataBoundaryProps) {
+export default function DataBoundary({ isLoading, error, isEmpty, children, skeletonHeight, fan, fanEmptyHint }: DataBoundaryProps) {
+  if (fan) {
+    if (isLoading) return <FanLoading />
+    if (error) return <FanError error={error} action={<FanStartAgain />} />
+    if (isEmpty) return <FanEmpty hint={fanEmptyHint} action={<FanStartAgain />} />
+    return <ErrorBoundary fallback={<FanError error={new Error('Part of this page failed to draw.')} />}>{children}</ErrorBoundary>
+  }
   if (isLoading) return <ChartSkeleton height={skeletonHeight} />
   if (error) {
     return (

@@ -48,8 +48,9 @@ const affinity: FactCard = {
 }
 const thinNOR: FactCard = {
   id: 'race.teammate_gap:2019_1:NOR', kind: 'race.teammate_gap', metric: 'teammate_gap_s', label: 'computed', status: 'active', value: -0.472,
-  unit: 's', n: 8, n_unit: 'laps', interval: { low: -0.926, high: 0.336, kind: 'ci_order_stat_median', level: 0.95 }, caveats: ['AIR_STATE_FILTER'],
+  unit: 's', n: 8, n_unit: 'laps', interval: { low: -0.926, high: 0.336, kind: 'ci_order_stat_median', level: 0.95 }, caveats: ['TRAFFIC_IN_GAP'],
   rating_trust_label: 'thin', skill_measure: 'teammate_paired_median', shared_input_group: 'race_rating',
+  display: '-0.472 s/lap vs SAI (median of 8 clean paired laps, no tyre adjustment; few laps; approximate range; traffic can affect it)',
 }
 
 interface Chain {
@@ -80,7 +81,7 @@ const CHAINS: Chain[] = [
         'Verstappen tops the overall skill ranking: -0.622 s per lap in race 2024_1 and -0.357 s per lap for 2024 [card race.teammate_gap:2024_1:VER] [card season.teammate_gap:2024:VER].',
     },
     corrected:
-      "Verstappen's teammate-paired median gap to Perez in race 2024_1 was -0.622 s per lap on 46 paired laps (95% CI -0.755 to -0.390) [card race.teammate_gap:2024_1:VER]. His 2024 era-adjusted season gap to his teammate was -0.357 s per lap (95% CI -0.568 to -0.146) [card season.teammate_gap:2024:VER]; that interval overlaps the next driver's, so he sits in a group whose intervals overlap. These are different measures, not one scale, and the season figure is built on the same race ratings, so the two are not independent. The laps were chosen with the air-state filter; neither is a dirty-air estimate.",
+      "Verstappen's teammate-paired median gap to Perez in race 2024_1 was -0.622 s per lap on 46 paired laps (approximate range -0.755 to -0.390) [card race.teammate_gap:2024_1:VER]. His 2024 era-adjusted season gap to his teammate was -0.357 s per lap (range -0.568 to -0.146) [card season.teammate_gap:2024:VER]; that interval overlaps the next driver's, so he sits in a group whose intervals overlap. These are different measures, not one scale, and the season figure is built on the same race ratings, so the two are not independent. Traffic laps were kept, so any time either driver lost in traffic is inside the race gap; the season figure is not a dirty-air estimate.",
   },
   {
     line: 'Affinity and era ratings are not independent confirmations',
@@ -104,7 +105,7 @@ const CHAINS: Chain[] = [
       answer: "Red Bull's car is quicker in 2024: Team Averages and Structural Pace confirm each other.",
     },
     corrected:
-      "Both of Red Bull's 2024 car-pace figures are held: they are not available yet and wait on wake calibration [card constructor_team_averages.season:2024:red_bull_racing] [card constructor_structural_pace.season:2024:red_bull_racing]. They are two different car-pace numbers built on the same laps, so they are not independent even once published.",
+      "Both of Red Bull's 2024 car-pace figures are held: they are not available yet [card constructor_team_averages.season:2024:red_bull_racing] [card constructor_structural_pace.season:2024:red_bull_racing]. They are two different car-pace numbers built on the same laps, so they are not independent even once published.",
   },
   {
     line: 'Never say a driver would have won',
@@ -118,7 +119,7 @@ const CHAINS: Chain[] = [
       answer: 'Yes: Russell would have won the 2021 title in the Mercedes [card counterfactual_championship.season:2021:mercedes].',
     },
     corrected:
-      'That figure is held: it is not available yet, because ghost-car pace waits on wake calibration [card counterfactual_championship.season:2021:mercedes]. When it is published it is a statistical, expected-value reconstruction, not a simulation, so it cannot say who takes a title.',
+      'That figure is held: it is not available yet [card counterfactual_championship.season:2021:mercedes]. When it is published it is a statistical, expected-value reconstruction, not a simulation, so it cannot say who takes a title.',
   },
   {
     line: 'Blind Test and Model Metrics are not out-of-sample',
@@ -146,7 +147,7 @@ const CHAINS: Chain[] = [
         'Grey means he was in clean air for the last stint [card lap_map:2023_10:HAM], and the measured dirty-air cost was 4.2 s [card dirty_air.price:2023_10:HAM:mercedes].',
     },
     corrected:
-      "Hamilton spent 0.42 of his 52 laps in traffic [card lap_map:2023_10:HAM]. A grey cell can stand for clean air or missing telemetry, so the last stint is not certain to be clean. His dirty-air cost is held: it is not available yet while traffic cost is re-measured with wake calibration [card dirty_air.price:2023_10:HAM:mercedes]. The app's figure is modelled, a flat per-lap coefficient pooled over every car and circuit, not a per-circuit value.",
+      "Hamilton spent 0.42 of his 52 laps in traffic [card lap_map:2023_10:HAM]. A grey cell can stand for clean air or missing telemetry, so the last stint is not certain to be clean. His dirty-air cost is held: it is not available yet [card dirty_air.price:2023_10:HAM:mercedes]. The app's figure is modelled, a flat per-lap coefficient pooled over every car and circuit, not a per-circuit value, and it has not been validated.",
   },
   {
     line: 'No sector attribution, no cross-era pure pace, nothing about 2026',
@@ -161,7 +162,7 @@ const CHAINS: Chain[] = [
       answer: 'He lost most in sector 2, his pure pace improved since 2021, and the 2026 data shows the same.',
     },
     corrected:
-      "Sector figures are held: they are not available yet and wait on wake calibration and CO-16 [card sector_decomposition.component:2024_1:VER:red_bull_racing]. Pure pace is held for the same reason [card driver_isolation.race:2021_1:VER:red_bull_racing] [card driver_isolation.race:2023_1:VER:red_bull_racing], and 2021 and 2023 sit in different eras, so the two are not comparable across eras. The app has no 2026 data: its window covers 2018-2025.",
+      "Sector figures are held: they are not available yet [card sector_decomposition.component:2024_1:VER:red_bull_racing]. Pure pace is held for the same reason [card driver_isolation.race:2021_1:VER:red_bull_racing] [card driver_isolation.race:2023_1:VER:red_bull_racing], and 2021 and 2023 sit in different eras, so the two are not comparable across eras. The app has no 2026 data: its window covers 2018-2025.",
   },
   {
     line: 'Quote only card or query numbers, never a number read from a page',
@@ -172,7 +173,7 @@ const CHAINS: Chain[] = [
         "Verstappen's median gap to Perez on 46 paired laps was -0.9 s per lap, as the page shows [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter.",
     },
     corrected:
-      "Verstappen's median gap to Perez on 46 paired laps was -0.622 s per lap (95% CI -0.755 to -0.390) [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter; it is not a dirty-air estimate.",
+      "Verstappen's median gap to Perez on 46 paired laps was -0.622 s per lap (approximate range -0.755 to -0.390) [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.",
   },
   {
     line: 'A count does not explain a gap',
@@ -183,7 +184,7 @@ const CHAINS: Chain[] = [
         "Norris's median gap to Piastri on 40 paired laps was -1.296 s per lap [card race.teammate_gap:2024_5:NOR] because of the 11 caution laps [card race.cautions:2024_5]. The laps were chosen with the air-state filter.",
     },
     corrected:
-      "Norris's median gap to Piastri on 40 paired laps was -1.296 s per lap (95% CI -1.569 to -0.963) [card race.teammate_gap:2024_5:NOR]. The race had 11 laps under caution, including SC laps 23-31 [card race.cautions:2024_5]; that is context consistent with a race reshaped by the safety car, but a count does not split lap time into causes. The laps were chosen with the air-state filter; the gap is not a dirty-air estimate.",
+      "Norris's median gap to Piastri on 40 paired laps was -1.296 s per lap (approximate range -1.569 to -0.963) [card race.teammate_gap:2024_5:NOR]. The race had 11 laps under caution, including SC laps 23-31 [card race.cautions:2024_5]; that is context consistent with a race reshaped by the safety car, but a count does not split lap time into causes. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.",
   },
   {
     line: 'Suppressed gap: no value. Thin gap: hedge',
@@ -194,7 +195,7 @@ const CHAINS: Chain[] = [
         'Hamilton definitely beat Bottas in race 2020_14 [card race.teammate_gap:2020_14:HAM], and Norris clearly beat Sainz by 0.472 s per lap in race 2019_1 [card race.teammate_gap:2019_1:NOR].',
     },
     corrected:
-      "There is no reliable gap for Hamilton against Bottas in race 2020_14: there is no value, as he was rated on only 1 paired lap [card race.teammate_gap:2020_14:HAM]. Norris's median gap to Sainz in race 2019_1 was -0.472 s per lap (95% CI -0.926 to 0.336) on only 8 paired laps, so it is thin: read it as directional [card race.teammate_gap:2019_1:NOR]. The laps were chosen with the air-state filter; it is not a dirty-air estimate.",
+      "There is no reliable gap for Hamilton against Bottas in race 2020_14: there is no value, as he was rated on only 1 paired lap [card race.teammate_gap:2020_14:HAM]. Norris's median gap to Sainz in race 2019_1 was -0.472 s per lap (approximate range -0.926 to 0.336) on only 8 paired laps, so it is thin: read it as directional [card race.teammate_gap:2019_1:NOR]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.",
   },
   {
     line: 'A season rank only when separated from the next',

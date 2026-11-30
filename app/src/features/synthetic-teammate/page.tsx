@@ -1,4 +1,5 @@
 import { useProvenance } from '../../data/provenance'
+import { useFavouriteDriver } from '../../state/favouriteDriver'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import RankedTable from '../../ui/charts/RankedTable'
 import { methodologyContent, methodologyHref } from './methodology'
@@ -6,6 +7,8 @@ import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { transform, toCsvRows } from './transform'
 import './queries'
+import { useIsFan } from '../../ui/fan'
+import SyntheticTeammateFanView from './FanView'
 import type { SyntheticTmRow } from './queries'
 
 const VERDICT_BADGE: Record<string, string> = {
@@ -26,12 +29,14 @@ export default function SyntheticTeammatePage() {
     { season }
   )
 
+  const { isFavourite } = useFavouriteDriver()
+  const fan = useIsFan()
   const result = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Synthetic Teammate"
-      hook="Which driver would be faster with an identical car, in the same race, lap for lap? The synthetic teammate adjusts for strategic divergence and tyre position so the comparison reflects pure pace, not timing luck."
+      hook="Which driver would be faster with an identical car, in the same race, lap for lap? The synthetic teammate adjusts for strategic divergence and tyre position so the comparison is an estimate of relative pace with timing luck modelled out."
       badges={[
         {
           label: 'What It Means',
@@ -54,8 +59,17 @@ export default function SyntheticTeammatePage() {
       isLoading={isLoading}
       error={error}
       isEmpty={result?.points.length === 0}
+      fanEmptyHint="Try another season."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>A faster-than-model figure means the model estimates the driver was quicker than a stand-in teammate in the same car. Slower means the opposite.</p>
+          <p>The stand-in is built from the real teammate's laps, adjusted to the driver's tyres with fuel weight allowed for. Laps where the two were on clearly different pit plans are left out.</p>
+          <p>Each lap also gets a score for how steady the comparison was. The season figure is a plain average of the comparable laps, over at least three races.</p>
+        </div>
+      }
     >
-      {result && (
+      {result && fan && <SyntheticTeammateFanView result={result} season={season} />}
+      {result && !fan && (
         <RankedTable
           rows={result.points}
           columns={[
@@ -87,6 +101,7 @@ export default function SyntheticTeammatePage() {
               ),
             },
           ]}
+          isRowHighlighted={r => isFavourite(r.driver_id)}
           sortKey="avg_skill_proxy_s"
           sortDir="asc"
         />

@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { useState } from 'react'
-import ChatDrawer, { type ChatApi } from './ChatDrawer'
+import ChatDrawer, { SAMPLE_QUESTIONS, type ChatApi } from './ChatDrawer'
+import AssistantLauncher from './AssistantLauncher'
+import { openAssistant } from './openAssistant'
 import type { Turn } from './useChat'
+import { WITHHELD_ANSWER } from '../core/support'
 
 function chatOf(turns: Turn[] = [], over: Partial<ChatApi> = {}): ChatApi {
   return { turns, busy: false, send: vi.fn(), clear: vi.fn(), ...over }
@@ -94,6 +97,31 @@ describe('ChatDrawer', () => {
     expect(screen.getByRole('button', { name: 'other' })).toBeTruthy()
   })
 
+  it('a withheld answer is one plain message with a way to try again, and none of the draft is on the page', () => {
+    const draft = 'Verstappen ran a three-stop race on medium tyres.'
+    const turn = {
+      id: 1,
+      question: 'what was the strategy?',
+      status: 'done',
+      steps: [],
+      result: { answer: WITHHELD_ANSWER, withheld: { reasons: ['claims_without_data'] } },
+      sources: { cards: [], priorCards: [], results: [], texts: [draft], entities: [] },
+    } as unknown as Turn
+    const chat = chatOf([turn])
+    render(<Host chat={chat} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    const box = screen.getByTestId('withheld-answer')
+    expect(box.querySelectorAll('p')).toHaveLength(1)
+    expect(box.querySelector('p')!.textContent).toBe(WITHHELD_ANSWER)
+    // Text, attributes and screen-reader names: the whole document.
+    expect(document.body.innerHTML).not.toMatch(/three-stop|medium tyres/)
+    expect(screen.queryByTestId('answer-text')).toBeNull()
+    expect(screen.queryByTestId('struck-number')).toBeNull()
+    expect(screen.queryByTestId('sources')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(chat.send).toHaveBeenCalledWith('what was the strategy?')
+  })
+
   it('the close button closes it', () => {
     render(<Host chat={chatOf()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
@@ -105,5 +133,64 @@ describe('ChatDrawer', () => {
     render(<Host chat={chatOf()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(screen.getByRole('dialog').className).toContain('motion-reduce:animate-none')
+  })
+
+  it('shows the subtitle and the key to the number marks in the empty state', () => {
+    render(<Host chat={chatOf()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(screen.getByText(/Answers from 2018.2025 race data/)).toBeTruthy()
+    expect(screen.getByText('What the marks on numbers mean')).toBeTruthy()
+    expect([...screen.getByTestId('empty-state').querySelectorAll('dt')].map((d) => d.textContent?.replace(/(est\.|calc\.| \u2014)$/, ''))).toEqual(['measured', 'calculated', 'estimate', 'unavailable'])
+    expect(screen.queryByText('modelled')).toBeNull()
+  })
+
+  it('a sample question button fills the input without sending', () => {
+    const chat = chatOf()
+    render(<Host chat={chat} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    fireEvent.click(screen.getByRole('button', { name: SAMPLE_QUESTIONS[1] }))
+    expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe(SAMPLE_QUESTIONS[1])
+    expect(chat.send).not.toHaveBeenCalled()
+  })
+
+  it('a prefill prop fills the input', () => {
+    render(<ChatDrawer open onClose={() => {}} chat={chatOf()} prefill={{ text: 'hello?', nonce: 1 }} />)
+    expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('hello?')
+  })
+})
+
+describe('AssistantLauncher open event', () => {
+  it('opens the drawer and prefills the question without sending; removes the listener on unmount', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <AssistantLauncher />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => openAssistant('Who won in 2023?'))
+    expect(screen.getByRole('dialog', { name: 'Ask the assistant' })).toBeTruthy()
+    expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('Who won in 2023?')
+    unmount()
+    act(() => openAssistant('again'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens with an empty input when no question is given', () => {
+    render(
+      <MemoryRouter>
+        <AssistantLauncher />
+      </MemoryRouter>,
+    )
+    act(() => openAssistant())
+    expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('the launcher button reads "Ask the data"', () => {
+    render(
+      <MemoryRouter>
+        <AssistantLauncher />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Ask the data' })).toBeTruthy()
   })
 })

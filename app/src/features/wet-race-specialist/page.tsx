@@ -1,6 +1,9 @@
 import { useProvenance } from '../../data/provenance'
+import { useFavouriteDriver } from '../../state/favouriteDriver'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import RankedTable from '../../ui/charts/RankedTable'
+import { useIsFan } from '../../ui/fan'
+import WetRaceFanView from './FanView'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { transform, toCsvRows } from './transform'
@@ -25,12 +28,14 @@ export default function WetRaceSpecialistPage() {
     undefined
   )
 
+  const { isFavourite } = useFavouriteDriver()
+  const fan = useIsFan()
   const result = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Wet-Race Specialist"
-      hook="Who actually gets better when it rains? Comparing each driver's skill residual in wet versus dry races controlling for car, tyres, and conditions isolates the drivers who adapt best to unpredictable grip."
+      hook="Who appears to get better when it rains? Comparing each driver's skill residual in wet versus dry races controlling for car, tyres, and conditions gives an estimate of which drivers adapt best to unpredictable grip."
       badges={[
         {
           label: 'What It Means',
@@ -45,6 +50,13 @@ export default function WetRaceSpecialistPage() {
           content: 'Aggregated over 2018–2025. Requires ≥4 wet races and ≥5 dry races. Estimates are shrunk toward zero by sample size drivers with fewer wet races appear closer to neutral.',
         },
       ]}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Each driver's races with rain are compared with their dry races, using the gap to a model teammate in the same car. A figure above zero means they did better, against that yardstick, when rain was about.</p>
+          <p>Only laps with no rain recorded are measured, even in races with rain, so this is about coping with changing conditions rather than speed in falling rain.</p>
+          <p>A driver needs at least 4 races with rain and 5 without. Figures from few races with rain are pulled toward zero. All seasons from 2018 to 2025 are combined, and the result is an estimate.</p>
+        </div>
+      }
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion, nObs: result?.rows.length }}
@@ -54,9 +66,11 @@ export default function WetRaceSpecialistPage() {
       error={error}
       isEmpty={result?.rows.length === 0}
     >
-      {result && (
+      {result && fan && <WetRaceFanView result={result} />}
+      {result && !fan && (
         <RankedTable<WetSpecialistRow>
           rows={result.rows}
+          isRowHighlighted={r => isFavourite(r.driver_id)}
           rowClass={r => r.sample_weight < 0.5 ? 'opacity-50' : undefined}
           columns={[
             { key: 'driver_id', header: 'Driver', align: 'left' },

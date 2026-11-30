@@ -4,8 +4,9 @@
 // budget meter against real published files. It says nothing about how gpt-oss-20b would answer: that is AX-13.
 import type { QuestionSpec } from './cli'
 import type { ScriptContext, ScriptEntry } from './modelClient'
+import { raceGapAnswer } from '../prompt/raceGapAnswer'
 
-type Proj = { id: string; m: string; v: number | string | boolean | null; u: string | null; lbl: string; n: string; iv: [number, number, string] | null; cav: string[]; why?: string }
+type Proj = { ev?: string; adj?: boolean; vs?: string; id: string; m: string; v: number | string | boolean | null; u: string | null; lbl: string; n: string; iv: [number, number, string] | null; cav: string[]; why?: string }
 
 const cardsOf = (ctx: ScriptContext, call = 0): Proj[] => ((ctx.results('get_fact_cards')[call]?.cards as Proj[] | undefined) ?? [])
 const find = (cs: Proj[], id: string) => cs.find((c) => c.id === id)
@@ -14,7 +15,7 @@ const sf = (x: number) => `${x < 0 ? '-' : ''}${Math.abs(x).toFixed(2)}`
 const nOf = (c: Proj) => Number(/^\d+/.exec(c.n)?.[0] ?? 0)
 
 const PIT_SENTENCE = "I do not judge the stops: the pit-call method matches the team's real call only about a third of the time (a reproduction rate, not a verdict)."
-const heldSentence = (c: Proj) => `A split of the lap time into causes is held: it is not available yet, waiting on wake calibration [card ${c.id}]. These are different measures: the lap residual in this held split is not the teammate-paired median gap above.`
+const heldSentence = (c: Proj) => `A breakdown of where the time went is not available yet [card ${c.id}]; it and this teammate-paired gap are different measures.`
 
 /** teammate_race answer from the bundle: the driver's gap (or why there is none), the context card, the held split. */
 function teammateAnswer(ctx: ScriptContext, raceId: string, driver: string, who: string, mate: string, raceName: string): string {
@@ -26,18 +27,11 @@ function teammateAnswer(ctx: ScriptContext, raceId: string, driver: string, who:
   const parts: string[] = []
   if (!gap) {
     parts.push(`I have no gap card for ${who} in ${raceName}, so I have no data to compare ${who} with ${mate}.`)
-  } else if (gap.v === null) {
-    parts.push(`There is no reliable gap for ${who} against ${mate} in ${raceName}: no value for the teammate-paired median gap [card ${gap.id}]. ${gap.why ?? ''}`.trim())
   } else {
-    const v = gap.v as number
-    const n = nOf(gap)
-    const thin = n < 12
-    const iv = gap.iv ? `, 95% CI ${sf(gap.iv[0])} to ${sf(gap.iv[1])} s` : ''
-    parts.push(
-      `${who} was ${f2(v)} s per lap ${v < 0 ? 'faster' : 'slower'} than ${mate} in ${raceName}: a teammate-paired median gap over ${n} paired laps${iv} [card ${gap.id}].` +
-        (thin ? ' It rests on few paired laps, so read it as directional.' : '') +
-        ' The laps were chosen with the air-state filter; it is not a dirty-air estimate.',
-    )
+    // The fan-facing sentence system.md asks for (prompt/raceGapAnswer.ts), traffic sentence included.
+    parts.push(`${raceName}: ${raceGapAnswer(gap, who, mate)}`)
+    // Older exports (before TX-34) still carry AIR_STATE_FILTER on the race gap; system.md's sentence for it.
+    if (gap.cav.includes('AIR_STATE_FILTER')) parts.push('It is not a dirty-air estimate.')
   }
   if (cautions && typeof cautions.v === 'number') {
     parts.push(`For context, ${cautions.v} caution laps in a race of ${nOf(cautions)} laps [card ${cautions.id}]; a count of laps does not explain the gap.`)
@@ -82,8 +76,8 @@ export const SAMPLE_QUESTIONS: QuestionSpec[] = [
         return {
           content:
             `Norris's 2024 era rating, his season gap to his teammate, was ${f2(c.v as number)} s per lap ${(c.v as number) < 0 ? 'faster' : 'slower'}${iv} [card ${c.id}]. ` +
-            `His interval overlaps the next driver's, so he is in a group whose intervals overlap, not at a clear place. The laps were chosen with the air-state filter; it is not a dirty-air estimate.` +
-            (cf ? ` The championship what-if is held: it is not available yet, waiting on wake calibration; when published it is a statistical, expected-value reconstruction, not a simulation [card ${cf.id}].` : ''),
+            `His interval overlaps the next driver's, so he is in a group whose intervals overlap, not at a clear place. It is not a dirty-air estimate.` +
+            (cf ? ` The championship what-if is held: it is not available yet; when published it is a statistical, expected-value reconstruction, not a simulation [card ${cf.id}].` : ''),
         }
       },
     ],
@@ -174,7 +168,7 @@ export const SAMPLE_QUESTIONS: QuestionSpec[] = [
         const stub = r?.cards?.[0]
         const reason = stub?.why ?? r?.held?.[0]?.held_reason ?? 'it is held'
         return {
-          content: `That figure is held: it is not available yet, while traffic cost is re-measured with wake calibration${stub ? ` [card ${stub.id}]` : ''}. The card says: "${reason}" Dirty-air cost is modelled, not measured, and I will not estimate it.`,
+          content: `That figure is held: it is not available yet${stub ? ` [card ${stub.id}]` : ''}. The card says: "${reason}" Dirty-air cost is modelled, not measured, and I will not estimate it.`,
         }
       },
     ],

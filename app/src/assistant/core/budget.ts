@@ -3,6 +3,7 @@
 //
 // Token source: usage.prompt_tokens / completion_tokens from the model reply when present, else
 // chars/4 (marked estimated). The slot sizes are the proposed ones from the spec; AX-13 measures them.
+import type { Card } from '../cards/card.types'
 import type { ModelUsage } from './types'
 
 /** Proposed slots (design 2.6). Peak 13,100; the eval bar is 18,000 (AX-13). */
@@ -86,6 +87,8 @@ export interface HistoryTurn {
   question: string
   /** The final answer, with cards cited by id (tool results are never replayed). */
   answer: string
+  /** What the shown answer rested on, for grounding a follow-up (support.ts). Never sent to the model. */
+  evidence?: { cards: Card[]; results: unknown[] }
 }
 
 /** Keep the last two turns, then drop the oldest until the history slot fits. */

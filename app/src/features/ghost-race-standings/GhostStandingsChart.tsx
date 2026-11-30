@@ -1,8 +1,9 @@
 import RankedTable from '../../ui/charts/RankedTable'
-import type { LeaderboardResult, LeaderboardEntry } from './transform'
-import { CONFIDENCE_FLOOR } from './transform'
+import type { LeaderboardResult, LeaderboardRow } from './transform'
+import { CONFIDENCE_FLOOR, tableRows } from './transform'
 import { constructorColor } from '../../ui/compound'
 import { TechTooltip } from '../../ui/TechTooltip'
+import { useFavouriteDriver } from '../../state/favouriteDriver'
 
 interface Props {
   result: LeaderboardResult
@@ -29,7 +30,10 @@ function confidenceBadge(conf: unknown): string {
 }
 
 export default function GhostStandingsChart({ result }: Props) {
-  if (!result.entries.length) return null
+  const { isFavourite } = useFavouriteDriver()
+  const rows = tableRows(result)
+  if (!rows.length) return null
+  const dash = <span className="font-mono text-muted">—</span>
 
   return (
     <div>
@@ -39,14 +43,14 @@ export default function GhostStandingsChart({ result }: Props) {
         </span>
         <span className="text-xs text-muted/50">equal-car record · {result.eraLabel}</span>
       </div>
-      <RankedTable<LeaderboardEntry>
-        rows={result.entries}
+      <RankedTable<LeaderboardRow>
+        rows={rows}
         columns={[
           {
             key: 'rank',
             header: '#',
             align: 'right',
-            render: v => <span className="font-semibold">{String(v)}</span>,
+            render: v => v === null ? dash : <span className="font-semibold">{String(v)}</span>,
           },
           {
             key: 'driverId',
@@ -71,6 +75,7 @@ export default function GhostStandingsChart({ result }: Props) {
             header: 'Pace vs field',
             align: 'right',
             render: v => {
+              if (v === null) return dash
               const s = v as number
               return (
                 <TechTooltip content="Car-removed pace at this circuit, shrunk toward the driver's era average. Negative = faster than the field.">
@@ -86,6 +91,7 @@ export default function GhostStandingsChart({ result }: Props) {
             header: 'Gap',
             align: 'right',
             render: (v, row) => {
+              if (v === null) return dash
               const g = v as number
               if (row.rank === 1) return <span className="text-muted/40 text-xs"> </span>
               return <span className="font-mono text-muted">+{g.toFixed(2)}s</span>
@@ -95,7 +101,7 @@ export default function GhostStandingsChart({ result }: Props) {
             key: 'ciLowS',
             header: '95% CI',
             align: 'right',
-            render: (_v, row) => (
+            render: (_v, row) => row.ciLowS === null || row.ciHighS === null ? dash : (
               <TechTooltip content="95% credible interval on the shrunk pace estimate (seconds).">
                 <span className="font-mono text-xs text-muted/70 cursor-help">
                   [{row.ciLowS.toFixed(2)}, {row.ciHighS.toFixed(2)}]
@@ -119,12 +125,14 @@ export default function GhostStandingsChart({ result }: Props) {
             key: 'confidence',
             header: 'Conf.',
             align: 'right',
-            render: v => {
+            render: (v, row) => {
               const c = v as number
               return (
                 <TechTooltip
                   content={
-                    c < CONFIDENCE_FLOOR
+                    row.affinityS === null
+                      ? 'Too few races here for an estimate.'
+                      : c < CONFIDENCE_FLOOR
                       ? 'Prior-dominated: too few races to separate from this driver’s career average.'
                       : `Data fraction of the estimate (n / (n+5)). Higher = more races behind it.`
                   }
@@ -138,7 +146,14 @@ export default function GhostStandingsChart({ result }: Props) {
           },
         ]}
         initialRows={30}
+        isRowHighlighted={r => isFavourite(r.driverId)}
       />
+      {result.noEstimate.length > 0 && (
+        <p className="text-xs text-muted mt-2">
+          — = no estimate: too few races here ({result.noEstimate.length}{' '}
+          {result.noEstimate.length === 1 ? 'driver' : 'drivers'}, listed last and not ranked).
+        </p>
+      )}
     </div>
   )
 }

@@ -17,7 +17,7 @@ const ANSWER_TIMEOUT = 150_000 // real model, up to 5 Worker rounds
 
 async function ask(page: Page, question: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await page.getByRole('button', { name: 'Ask the data', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Ask the assistant' })).toBeVisible()
   const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(ENDPOINT))
   await page.getByLabel('Your question').fill(question)
@@ -31,21 +31,23 @@ async function expectNoErrorBanner(page: Page) {
 }
 
 test.describe('launch run (real Worker)', () => {
-  test('a T question: the answer has number chips linking to pages, and no struck number', async ({ page }) => {
+  test('a T question: the answer has marked numbers that link to pages, and no struck number', async ({ page }) => {
     test.setTimeout(ANSWER_TIMEOUT + 60_000)
     await ask(page, T_QUESTION)
-    const chips = page.getByRole('link', { name: /open the page that explains it/ })
+    const chips = page.getByTestId('number-chip')
     await expect(chips.first()).toBeVisible({ timeout: ANSWER_TIMEOUT })
     await expectNoErrorBanner(page)
     expect(await chips.count()).toBeGreaterThan(0)
-    // 100% of numbers grounded: nothing is struck through and there is no ungrounded note
+    // 100% of numbers grounded: the answer was released, nothing is struck through and there is no ungrounded note
+    await expect(page.getByTestId('withheld-answer')).toHaveCount(0)
     await expect(page.getByTestId('struck-number')).toHaveCount(0)
-    await expect(page.getByTestId('ungrounded-note')).toHaveCount(0)
-    // A chip opens its details with the card id, and its link lands on a real page
-    const first = chips.first()
-    const href = await first.getAttribute('href')
+    await expect(page.getByTestId('flag-number')).toHaveCount(0)
+    // A number opens its source panel, and the link there lands on a real page
+    await chips.first().click()
+    const link = page.getByTestId('chip-details').getByRole('link', { name: 'Open the page that explains it' })
+    const href = await link.getAttribute('href')
     expect(href).toMatch(/^\//)
-    await first.click()
+    await link.click()
     await expect(page).toHaveURL(new RegExp(href!.split('?')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   })
 
@@ -53,8 +55,8 @@ test.describe('launch run (real Worker)', () => {
     test.setTimeout(ANSWER_TIMEOUT + 60_000)
     await ask(page, HELD_QUESTION)
     const log = page.getByRole('log', { name: 'Conversation' })
-    // The held card is listed with its reason (a dash, never a value), or the answer itself says it is held.
-    const held = page.getByTestId('unusable-card')
+    // The drawer says once what is not published (never a value), or the answer itself says it is held.
+    const held = page.getByTestId('held-note')
     await expect(async () => {
       const listed = await held.count()
       const text = (await log.innerText()).toLowerCase()
@@ -62,8 +64,8 @@ test.describe('launch run (real Worker)', () => {
     }).toPass({ timeout: ANSWER_TIMEOUT })
     await expectNoErrorBanner(page)
     if ((await held.count()) > 0) {
-      await expect(held.first()).toContainText(/held: \S+/)
-      await expect(held.first()).not.toContainText(/\b0\b/)
+      await expect(held.first()).toContainText('Not published yet')
+      await expect(held.first()).not.toContainText(/\d/)
     }
     await expect(page.getByTestId('struck-number')).toHaveCount(0)
   })

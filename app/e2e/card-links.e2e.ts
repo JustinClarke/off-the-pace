@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { expectNoQueryError } from './_helpers'
+import { expectNoQueryError, useEngineerView } from './_helpers'
 
 // AX-03: card links land on their page with the race (and driver) selected, and the page no longer
 // strips the race key on mount. The URLs below are the ones buildRouteUrl()/cardLink() emit
@@ -34,6 +34,9 @@ async function expectKept(page: Page, key: string, value: string): Promise<void>
 }
 
 test.describe('card links (AX-03)', () => {
+  // The picker classes asserted below are the Engineer view's.
+  test.beforeEach(async ({ page }) => { await useEngineerView(page) })
+
   test('race-lost: race and driver selected', async ({ page }) => {
     await page.goto(LINKS.raceLost)
     await expectSelected(page, RACE)

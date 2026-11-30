@@ -1,6 +1,9 @@
+import { useFavouriteDriver } from '../../state/favouriteDriver'
 import { useProvenance } from '../../data/provenance'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { Heatmap } from '../../ui/charts'
+import { useIsFan } from '../../ui/fan'
+import CircuitAffinityFanView from './FanView'
 import type { HeatmapCell } from '../../ui/charts'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
@@ -56,12 +59,14 @@ export default function DriverCircuitAffinityPage() {
     undefined
   )
 
+  const { isFavourite } = useFavouriteDriver()
+  const fan = useIsFan()
   const heatmap = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Circuit Affinity"
-      hook="Which circuits suit each driver's style? This heatmap shows how much better or worse each driver does against his teammate at a specific circuit than he does on average. The teammate comparison removes the car."
+      hook="Which circuits suit each driver's style? This heatmap shows how much better or worse each driver does against his teammate at a specific circuit than he does on average. The teammate comparison helps control for the car."
       badges={[
         {
           label: 'What It Means',
@@ -84,8 +89,19 @@ export default function DriverCircuitAffinityPage() {
       isLoading={isLoading}
       error={error}
       isEmpty={!isLoading && heatmap?.cells.length === 0}
+      fanNotes={
+        <p>
+          Pick a driver to see the tracks where they do better or worse against their teammate than they usually do. The
+          teammate comparison helps allow for the car. Each driver is compared with their own average, so even a driver
+          who beats their teammate everywhere has better and worse tracks. A track appears after at least 2 races there,
+          and a figure from only a few visits is a weak estimate, pulled toward zero. Most differences are within 0.2s a
+          lap.
+        </p>
+      }
+      fanEmptyHint="A track appears once a driver has raced there at least twice."
     >
-      {heatmap && heatmap.cells.length > 0 && (
+      {data && heatmap && heatmap.cells.length > 0 && fan && <CircuitAffinityFanView rows={data} />}
+      {heatmap && heatmap.cells.length > 0 && !fan && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
           <h2 className="text-sm font-semibold tracking-tight mb-1">
             Driver × Circuit affinity heatmap
@@ -105,6 +121,7 @@ export default function DriverCircuitAffinityPage() {
             cellHeight={24}
             yLabelWidth={64}
             legendLabel="vs own average (s)"
+            isRowHighlighted={isFavourite}
             renderTooltip={(cell, xLabel, yLabel) => (
               <CircuitAffinityTooltip
                 cell={cell}

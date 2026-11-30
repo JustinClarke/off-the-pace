@@ -16,6 +16,9 @@ import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { loadManifest } from '../../data/manifest'
 import { useProvenance } from '../../data/provenance'
+import { useIsFan } from '../../ui/fan'
+import SimulatorFanView from './FanView'
+import { modelStatus } from './fanTakeaway'
 import { predictLaps } from '../../ml'
 import type { LapPrediction, FeatureRow } from '../../ml'
 import { buildStintRows, constructorPaceOffset, DEFAULT_INPUTS, DEFAULT_FUEL_CONSUMPTION_RATE } from './inputs'
@@ -40,6 +43,7 @@ const num = (v: unknown, d: number) => {
 
 export default function DegradationSimulatorPage() {
   const prov = useProvenance({ models: true })
+  const fan = useIsFan()
   const { season } = useFilters()
   const [inputs, setInputs] = useState<SimulatorInputs>(DEFAULT_INPUTS)
   // Default to the synthetic what-if (Scenario); Replay is the 'show me real data' tab.
@@ -283,7 +287,48 @@ export default function DegradationSimulatorPage() {
       isLoading={false}
       error={null}
       isEmpty={false}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>
+            Choose a track, a tyre and the conditions, and see an estimate of how the lap time changes over the stint and
+            when the tyre is likely to suddenly lose pace (the “cliff”).
+          </p>
+          <p>
+            The estimate starts from what really happened on that tyre at that track, with fuel weight and your conditions
+            added. Past data hides the cliff, because worn-out tyres get swapped, so the rise after it is projected from
+            fitted tyre figures. Separate prediction models give the cliff odds and the laps left. All of it is a what-if,
+            not a promise about a real race.
+          </p>
+        </div>
+      }
     >
+      {fan && (
+        <SimulatorFanView
+          result={result}
+          status={modelStatus(result.fan.length, scoreError, scoring)}
+          compound={inputs.constants.compound}
+          circuitName={circuitOptions?.find(o => o.circuit_id === circuitId)?.circuit_name ?? null}
+          onCurrentLapChange={onCurrentLapChange}
+          controls={
+            <SimulatorControls
+              inputs={inputs}
+              onChange={setInputs}
+              mode={mode}
+              onModeChange={setMode}
+              stintOptions={stintOptions ?? []}
+              selectedStintId={selectedStintId}
+              onSelectStint={onSelectStint}
+              onReset={onReset}
+              circuitOptions={circuitOptions ?? []}
+              circuitId={circuitId}
+              era={era}
+              onSelectCircuit={onSelectCircuit}
+              onSelectEra={onSelectEra}
+            />
+          }
+        />
+      )}
+      {!fan && (
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <div className="lg:sticky lg:top-4 lg:w-[330px] lg:shrink-0">
           <SimulatorControls
@@ -312,7 +357,8 @@ export default function DegradationSimulatorPage() {
           />
         </div>
       </div>
-      {prov.onnxParityMaxAbs && (
+      )}
+      {!fan && prov.onnxParityMaxAbs && (
         <p className="mt-4 text-xs text-muted/60 font-mono">
           ONNX parity: max abs difference {prov.onnxParityMaxAbs} vs the trained boosters
         </p>

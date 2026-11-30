@@ -26,6 +26,14 @@ describe('AX-21 system prompt', () => {
     for (const g of playbook.glossary) expect(system, g.skill_measure).toContain(g.skill_measure)
   })
 
+  it('does not say traffic laps are left out (race gap keeps them; era rating is not a dirty-air estimate)', () => {
+    expect(system).not.toMatch(/traffic laps left out/i)
+    expect(system).not.toMatch(/laps were chosen with the air-state filter/i)
+    expect(system).toContain('TRAFFIC_IN_GAP')
+    expect(system).toContain('Traffic can affect this comparison')
+    expect(system).toContain('not a pure driver-skill score')
+  })
+
   it('does not claim capabilities unverified on Workers AI', () => {
     expect(system).not.toMatch(/multi-?round|several rounds|reasoning tokens?/i)
   })

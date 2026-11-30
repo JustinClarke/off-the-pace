@@ -1,8 +1,10 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import RankedTable from '../../ui/charts/RankedTable'
+import { fanDefaultRace, useIsFan } from '../../ui/fan'
+import PartyModeFanView from './FanView'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
@@ -11,6 +13,7 @@ import { transform, toCsvRows } from './transform'
 import type { PartyModeRow, } from './queries'
 import type { ModeLabel } from './transform'
 import './queries'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 function fmt(s: number | null) {
   if (s == null || !Number.isFinite(s)) return '—'
@@ -54,22 +57,31 @@ export default function PartyModePage() {
   const prov = useProvenance()
   const { season } = useFilters()
   const [searchParams, setSearchParams] = useSearchParams()
-  const raceId = searchParams.get('race') ?? ''
+  const raceParam = searchParams.get('race') ?? ''
+  const fan = useIsFan()
+  // Fan view opens on the latest race. Once "Season average" (the empty value) is picked by hand, it stays picked.
+  const [seasonPicked, setSeasonPicked] = useState(false)
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
+  useDropStaleRace(season, setSearchParams)
+
+  // A new season also resets the choices made within the old one.
   const prevSeason = useRef(season)
   useEffect(() => {
     if (prevSeason.current === season) return
     prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSeasonPicked(false)
   }, [season])
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
+  const raceId = seasonPicked ? raceParam : fanDefaultRace(raceParam, raceOptions, fan)
+
+  // In Fan view, wait for the race list before querying, so the season average does not flash up first.
+  const awaitingRace = fan && !seasonPicked && !raceParam && racesLoading
 
   const { data, isLoading, error } = useQuery<PartyModeRow[]>(
     'party-mode.data',
-    { season, raceId: raceId || null }
+    { season, raceId: raceId || null },
+    { enabled: !awaitingRace }
   )
 
   const entries = data ? transform(data) : []
@@ -101,20 +113,37 @@ export default function PartyModePage() {
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={entries.length ? toCsvRows(entries) : undefined}
       csvFilename={`party-mode-${season}-${raceId || 'season'}.csv`}
-      isLoading={isLoading}
+      isLoading={isLoading || awaitingRace}
       error={error}
       isEmpty={!isLoading && entries.length === 0}
+      fanEmptyHint="We have nothing to compare for this choice yet. Try another race."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>
+            <strong>Party mode:</strong> a team clearly stronger in qualifying than in the race, by more than 0.15s a lap
+            against the field. It gets more out of one lap than out of a whole race.
+          </p>
+          <p>
+            <strong>Race-day team:</strong> the other way round, clearly stronger over race distance by more than 0.15s a lap.
+          </p>
+          <p>
+            <strong>No clear gap:</strong> the difference is small, or too uncertain to tell apart from none. All of these are
+            model estimates.
+          </p>
+        </div>
+      }
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
         <select
           value={raceId}
-          onChange={e =>
+          onChange={e => {
+            setSeasonPicked(e.target.value === '')
             setSearchParams(p => {
               e.target.value ? p.set('race', e.target.value) : p.delete('race')
               return p
             }, { replace: true })
-          }
+          }}
           disabled={racesLoading}
           className="bg-surface border border-border rounded px-3 py-1.5 text-sm font-mono
                      text-[rgb(var(--color-text))] focus:outline-none focus:ring-1 focus:ring-accent
@@ -127,7 +156,10 @@ export default function PartyModePage() {
         </select>
       </div>
 
-      {entries.length > 0 && (
+      {entries.length > 0 && fan && (
+        <PartyModeFanView entries={entries} where={raceId ? `at ${title}` : `in the ${season} season`} season={!raceId} />
+      )}
+      {entries.length > 0 && !fan && (
         <>
           <p className="text-xs text-muted uppercase tracking-wider font-mono mb-4">
             {title} &middot; quali − race delta

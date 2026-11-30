@@ -49,6 +49,7 @@ const constructorId: ParamSpec = { kind: 'constructor' }
 export const routeParams: Record<string, Record<string, ParamSpec>> = {
   '/': {},
   '/roadmap': {},
+  '/how-it-works': {},
   '/query': {},
   '/ghost-car': {},
   '/ghost-car/standings': {
@@ -73,6 +74,7 @@ export const routeParams: Record<string, Record<string, ParamSpec>> = {
   '/aero/lap-map': { season, race },
   '/aero/track-evolution': { season, race },
   '/aero/field-pace': { season, race },
+  '/race-craft': {},
   '/race-craft/race-control': { season, race_id: race },
   '/drivers': {},
   '/drivers/ratings-timeline': {},
@@ -89,7 +91,8 @@ export const routeParams: Record<string, Record<string, ParamSpec>> = {
   '/constructors/circuits': {},
   '/constructors/team-averages': { season },
   '/ml': {},
-  '/ml/blind-test': { season },
+  // On hold for launch: the page reads no parameter (see features/blind-test-scoreboard/held.tsx).
+  '/ml/blind-test': {},
   '/ml/simulator': { season },
   '/ml/metrics': {},
   '/data-quality': { season },

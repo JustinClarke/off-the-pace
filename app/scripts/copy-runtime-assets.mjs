@@ -1,7 +1,7 @@
 // Self-host the DuckDB-Wasm and ONNX Runtime Web binaries into public/ so COEP
 // `require-corp` (AD-11) doesn't block them as cross-origin. Idempotent; run via
 // the `predev` / `prebuild` npm hooks so a fresh checkout never hits jsDelivr.
-import { copyFileSync, mkdirSync, existsSync } from 'node:fs'
+import { copyFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,12 +15,15 @@ const duckdbFiles = [
   'duckdb-eh.wasm', 'duckdb-browser-eh.worker.js',
 ]
 
-// ONNX Runtime Web: the threaded jsep build (default) + its non-jsep fallback.
+// ONNX Runtime Web: only the CPU wasm build (ml/session.ts imports `onnxruntime-web/wasm`).
 const ortDist = node('onnxruntime-web', 'dist')
 const ortFiles = [
-  'ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs',
   'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs',
 ]
+// The WebGPU (jsep) pair is no longer loaded; remove copies left by earlier runs so they don't ship.
+for (const f of ['ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs']) {
+  rmSync(pub('ort', f), { force: true })
+}
 
 function copyAll(srcDir, files, destDir, label) {
   if (!existsSync(srcDir)) {

@@ -41,6 +41,12 @@ export interface ValueOutcome {
    * reason (AX-07: a suppressed rating, an unrated race). Unavailable is a value with a reason, never 0.
    */
   unavailable_reason?: string | null
+  /**
+   * Row values the kind's caveatRules need that must never be published (TRAFFIC under Q5). Keyed by
+   * the spec's caveatColumns. assembleCard hands the outcome to the rules and then drops it: it is
+   * never copied onto the card, its policy_fields, the projection or the checker card.
+   */
+  caveat_inputs?: Record<string, string | number | boolean | null>
 }
 
 export interface CaveatRule<P> {
@@ -61,6 +67,13 @@ export interface CardKindSpec<P = unknown, C = unknown> {
   intervalLevel: number | null
   nUnit: NUnit
   source: CardSource
+  /**
+   * Columns read ONLY to decide qualitative caveat codes; never carried as a value (not in
+   * source.columns, policy_fields, the projection or the display). A non-T/T-F column listed here needs a
+   * lineage row with permitted_use 'qualitative_caveat' and the policy rules its codes map to
+   * (lineage.test.ts).
+   */
+  caveatColumns?: string[]
   route: string | null
   docsSlug: string | null
   /** Set: every card of this kind is published held with this reason (no value). */

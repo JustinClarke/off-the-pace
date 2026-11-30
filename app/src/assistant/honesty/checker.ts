@@ -95,7 +95,11 @@ export interface Rule {
   options?: string[]
   triggers: Trigger[]
   required_wording: { description: string; all_of: string[][] }
-  forbidden_claim: { description: string; patterns: string[] }
+  /** scope 'citing_sentences': test the patterns only on the answer's sentences that cite a card
+   *  which fired this rule (answers cite card ids beside every number), so a rule about one card's
+   *  wording does not trip on another card's legitimate wording in the same answer. Default: the
+   *  whole answer. */
+  forbidden_claim: { description: string; patterns: string[]; scope?: 'answer' | 'citing_sentences' }
   sources: SourceRef[]
   examples: PolicyExample[]
 }
@@ -214,15 +218,41 @@ function evalTrigger(t: Trigger, input: CheckInput): string[] {
   return seen.size > 1 ? [`cards ${[...seen.values()].join(', ')} span ${seen.size} eras`] : []
 }
 
-export function checkRule(rule: Rule, input: CheckInput): RuleResult {
+/** Card ids named by card-trigger reasons ("card <id>: ..."; ids contain no spaces). */
+function firedCardIds(fired_by: string[]): string[] {
+  return fired_by.filter((f) => f.startsWith('card ') && f.indexOf(': ') > 5).map((f) => f.slice(5, f.indexOf(': ')))
+}
+
+/** The answer's sentences that cite one of `ids` ("[card <id>]"), joined; '' when none does.
+ *  Sentences split at . ! ? followed by whitespace, so decimals like -0.43 stay whole. */
+export function citingSentences(answer: string, ids: string[]): string {
+  if (ids.length === 0) return ''
+  return answer
+    .split(/(?<=[.!?])\s+/u)
+    .filter((sent) => ids.some((id) => sent.includes(`card ${id}`)))
+    .join(' ')
+}
+
+/**
+ * The same words typed with typographic characters ("re\u2011measured", "team\u2019s", a no-break space) are the same
+ * words: models write them, and the patterns are written in plain ones. Applied to the question and the answer before
+ * every trigger, required group and forbidden pattern, so a forbidden claim cannot hide behind them either.
+ */
+export function plainTypography(text: string): string {
+  return text.replace(/[\u2010\u2011]/g, '-').replace(/[\u00a0\u2009\u202f]/g, ' ').replace(/\u2019/g, "'")
+}
+
+export function checkRule(rule: Rule, raw: CheckInput): RuleResult {
+  const input: CheckInput = { ...raw, answer: plainTypography(raw.answer), ...(raw.question !== undefined ? { question: plainTypography(raw.question) } : {}) }
   const fired_by = rule.triggers.flatMap((t) => evalTrigger(t, input))
   const base = { code: rule.code, kind: rule.kind, status: rule.status, fired_by, missing_wording: [], forbidden_hits: [] }
   if (fired_by.length === 0) return { ...base, verdict: 'not_fired' }
   if (rule.status === 'pending_ruling') return { ...base, verdict: 'pending' }
 
   const missing_wording = rule.required_wording.all_of.filter((group) => !group.some((p) => rx(p).test(input.answer)))
+  const scoped = rule.forbidden_claim.scope === 'citing_sentences' ? citingSentences(input.answer, firedCardIds(fired_by)) : input.answer
   const forbidden_hits = rule.forbidden_claim.patterns.flatMap((p) => {
-    const m = rx(p).exec(input.answer)
+    const m = rx(p).exec(scoped)
     return m ? [{ pattern: p, text: m[0] }] : []
   })
   const verdict: Verdict = missing_wording.length === 0 && forbidden_hits.length === 0 ? 'pass' : 'fail'

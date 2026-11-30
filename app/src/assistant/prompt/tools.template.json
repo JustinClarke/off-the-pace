@@ -10,11 +10,11 @@
           "type": "object",
           "properties": {
             "scopes": {
-              "type": "array", "maxItems": 3,
-              "items": { "type": "object", "properties": { "season": { "type": "integer" }, "race_id": { "type": "string" }, "driver_id": { "type": "string" }, "constructor_id": { "type": "string" } } }
+              "type": "array", "maxItems": 3, "description": "Objects, e.g. [{\"race_id\": \"2024_1\"}]",
+              "items": { "type": "object", "properties": { "season": { "type": "integer" }, "race_id": { "type": "string", "description": "season_round, e.g. \"2024_1\"; look it up with list_values domain race" }, "driver_id": { "type": "string", "description": "3-letter code, e.g. \"VER\"" }, "constructor_id": { "type": "string" } } }
             },
             "kinds": { "type": "array", "maxItems": 5, "items": { "type": "string", "x-fill": "card_kinds" } },
-            "bundle": { "type": "string", "x-fill": "bundles", "description": "A question type: returns its recipe of cards in one call." }
+            "bundle": { "type": "string", "x-fill": "bundles", "description": "A question type: returns its recipe of cards in one call. race_facts: who won a race, who set its fastest lap. stint_describe: a driver's pit stops, tyres or pit strategy in a race (give race_id and driver_id)." }
           }
         }
       }
@@ -50,7 +50,7 @@
             "domain": { "type": "string", "enum": ["driver", "constructor", "race", "circuit", "season", "compound", "caution_status", "stint_end_cause", "card_kind", "page", "columns"] },
             "query": { "type": "string" },
             "season": { "type": "integer" },
-            "view": { "type": "string", "x-fill": "views" },
+            "view": { "type": "string", "x-fill": "views", "description": "Only for domain columns" },
             "limit": { "type": "integer", "maximum": 20 }
           }
         }

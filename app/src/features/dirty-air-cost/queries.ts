@@ -4,8 +4,10 @@ import { registerParquet } from '../../data/duckdb/register'
 
 export interface DirtyAirCostRow {
   driver_id: string
-  total_dirty_air_cost_s: number
-  avg_tax_s: number
+  /** NULL when the race total could not be measured for the driver. */
+  total_dirty_air_cost_s: number | null
+  /** NULL when no lap of the driver has a measured cost; taxed_laps then counts nothing and means nothing. */
+  avg_tax_s: number | null
   taxed_laps: number
   total_laps: number
 }

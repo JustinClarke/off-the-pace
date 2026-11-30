@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { FAVOURITE_COLOR } from '../favourite'
 
 export interface HeatmapCell {
   x: number
@@ -28,6 +29,8 @@ export interface HeatmapProps {
   showLegend?: boolean
   legendLabel?: string
   emptyMessage?: string
+  /** True for a row label to mark as "your driver" (gold, bold, star). */
+  isRowHighlighted?: (yLabel: string) => boolean
 }
 
 // ─── colour helpers ──────────────────────────────────────────────────────────
@@ -74,6 +77,7 @@ export default function Heatmap({
   showLegend = true,
   legendLabel,
   emptyMessage = 'No data',
+  isRowHighlighted,
 }: HeatmapProps) {
   const [tooltip, setTooltip] = useState<{ cell: HeatmapCell; mx: number; my: number } | null>(null)
 
@@ -129,18 +133,19 @@ export default function Heatmap({
           <tbody>
             {yLabels.map((yl, yi) => (
               <tr key={yi}>
-                <td style={{
+                <td data-favourite={isRowHighlighted?.(yl) ? 'true' : undefined} style={{
                   minWidth: yLabelWidth,
                   paddingRight: 8,
                   textAlign: 'right',
                   fontSize: 11,
-                  color: 'rgb(var(--color-text-muted))',
+                  color: isRowHighlighted?.(yl) ? FAVOURITE_COLOR : 'rgb(var(--color-text-muted))',
+                  fontWeight: isRowHighlighted?.(yl) ? 700 : undefined,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   maxWidth: yLabelWidth,
                 }}>
-                  {yl}
+                  {isRowHighlighted?.(yl) ? '★ ' : ''}{yl}
                 </td>
                 {xLabels.map((_xl, xi) => {
                   const cell = cellMap.get(`${yi},${xi}`)

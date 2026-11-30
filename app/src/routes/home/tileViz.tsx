@@ -59,27 +59,30 @@ export function GhostCarViz() {
   )
 }
 
-// #5 Tyre Cliff-Kaplan-Meier step-down survival curve with a cliff drop.
+// #5 Tyre Cliff-stints counted on either side of the expected cliff.
 export function SurvivalViz() {
+  const bars = [
+    { x: 14, h: 14, past: false },
+    { x: 30, h: 26, past: false },
+    { x: 46, h: 20, past: false },
+    { x: 68, h: 34, past: true },
+    { x: 84, h: 22, past: true },
+    { x: 100, h: 12, past: true },
+  ]
+  const base = 54
   return (
-    <Frame label="Tyre cliff survival curve">
-      <line x1={10} y1={54} x2={114} y2={54} stroke={BORDER} strokeWidth={1} />
-      <motion.path
-        d="M 10 10 H 34 V 16 H 52 V 22 H 66 V 30 L 80 52 H 96 V 56 H 114"
-        stroke={ACCENT} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round"
-        {...draw(0.1)}
-      />
-      {/* cliff marker */}
-      <motion.circle
-        cx={73} cy={41} r={0} fill={ACCENT}
-        initial={{ r: 0, opacity: 0 }} animate={{ r: 2.4, opacity: 1 }}
-        transition={{ delay: 1.0, type: 'spring', stiffness: 300 }}
-      />
-      <motion.circle
-        cx={73} cy={41} r={2.4} fill="none" stroke={ACCENT}
-        initial={{ r: 2.4, opacity: 0.7 }} animate={{ r: 7.2, opacity: 0 }}
-        transition={{ delay: 1.0, duration: 1.4, repeat: Infinity, repeatDelay: 0.6 }}
-      />
+    <Frame label="Stints counted before and after the expected tyre cliff">
+      <line x1={10} y1={base} x2={114} y2={base} stroke={BORDER} strokeWidth={1} />
+      <line x1={62} y1={8} x2={62} y2={base} stroke={ACCENT} strokeWidth={1} strokeDasharray="2 2" />
+      {bars.map((b, i) => (
+        <motion.rect
+          key={i} x={b.x} width={10} rx={1.5}
+          fill={b.past ? ACCENT : MUTED} opacity={b.past ? 0.85 : 0.55}
+          initial={{ height: 0, y: base }}
+          animate={{ height: b.h, y: base - b.h }}
+          transition={{ duration: 0.5, delay: 0.08 * i, ease: 'backOut' }}
+        />
+      ))}
     </Frame>
   )
 }
@@ -276,22 +279,15 @@ export function QuantileFanViz() {
   )
 }
 
-// #15 Blind Test-predicted vs actual scatter hugging the identity diagonal.
+// #15 Blind Test-on hold: a pause mark, so the tile shows no predicted-against-actual picture.
 export function BlindTestViz() {
-  const pts = [
-    [16, 50], [28, 40], [34, 36], [44, 30], [52, 26], [60, 22], [70, 18], [80, 16], [90, 12], [38, 28], [56, 30],
-  ]
   return (
-    <Frame label="Blind test predicted versus actual">
-      <motion.line
-        x1={12} y1={54} x2={104} y2={8} stroke={MUTED} strokeWidth={1} strokeDasharray="3 3"
-        initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, delay: 0.2 }}
-      />
-      {pts.map(([cx, cy], i) => (
-        <motion.circle
-          key={i} cx={cx} cy={cy} r={2.4} fill={ACCENT} opacity={0.8}
-          initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 0.8 }}
-          transition={{ delay: 0.3 + 0.05 * i, type: 'spring', stiffness: 260 }}
+    <Frame label="Blind test, on hold">
+      <circle cx={62} cy={32} r={18} fill="none" stroke={MUTED} strokeWidth={1.4} />
+      {[54, 65].map((x, i) => (
+        <motion.rect
+          key={x} x={x} y={23} width={5} height={18} rx={1.5} fill={MUTED}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.2 + 0.1 * i }}
         />
       ))}
     </Frame>

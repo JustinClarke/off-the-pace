@@ -43,9 +43,11 @@ export async function registerParquet(tableName: string, url: string): Promise<v
     pending.delete(tableName)
   })()
 
-  // Store before awaiting so subsequent synchronous callers see it
-  pending.set(tableName, work.catch(err => { pending.delete(tableName); throw err }))
-  return work
+  // Store before awaiting so subsequent synchronous callers see it. The stored promise is also the one returned:
+  // a second, unawaited copy would report a failed registration as an unhandled rejection after the caller handled it.
+  const guarded = work.catch(err => { pending.delete(tableName); throw err })
+  pending.set(tableName, guarded)
+  return guarded
 }
 
 /**

@@ -90,6 +90,10 @@ export interface CardPolicyFields {
   coverage_reason?: string | null
   /** AX-10b: the teammate the value is measured against, from mart_race_driver_summary.teammate_id; null when the mart has none. The card store reads this before any display-text derivation. */
   teammate_id?: string | null
+  /** race.teammate_gap evidence class from mart_race_driver_summary.gap_evidence (insufficient, thin, gap, close, uncertain); null when the export lacks the column (unknown). */
+  gap_evidence?: string | null
+  /** race.teammate_gap: true when the export carries the tyre-adjusted gap (it has gap_evidence), false for an older export without the tyre adjustment; null when there is no rating row. */
+  tyre_adjusted?: boolean | null
 }
 
 /** AX-01 assistant fact card, schema v1. One card per number the assistant may quote. Design: _roadmap/_ai-integration/_evidence/ax-audit-2026-11-07/design-ai-access.md section 2.2. */

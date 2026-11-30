@@ -14,10 +14,11 @@ export interface EraAffinityRow {
   n_obs: number
   seasons_observed_n: number
   raw_affinity_s: number
-  shrunk_affinity_s: number
-  shrunk_affinity_se_s: number
-  shrunk_affinity_ci_low_s: number
-  shrunk_affinity_ci_high_s: number
+  /** The shrunk estimate and its range are NULL for a driver with too few races here (one race). */
+  shrunk_affinity_s: number | null
+  shrunk_affinity_se_s: number | null
+  shrunk_affinity_ci_low_s: number | null
+  shrunk_affinity_ci_high_s: number | null
   affinity_confidence: number
   constructor_id: string
 }

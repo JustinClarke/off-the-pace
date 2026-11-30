@@ -3,7 +3,7 @@ import { CANONICAL_DOCS_BASE } from '../../config'
 export const methodologyContent = (
   <>
     <p>
-      Corner-phase skill uses ghost-car-style recombination to isolate driver technique from
+      Corner-phase skill uses ghost-car-style recombination to estimate driver technique separately from
       car performance. Rather than comparing each driver directly against the field median
       (which mixes car + driver), the model first estimates what each corner looks like
       for a driver's specific car, then measures how much the driver deviates from that

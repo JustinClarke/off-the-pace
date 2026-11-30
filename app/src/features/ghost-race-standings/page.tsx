@@ -1,10 +1,15 @@
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import GhostStandingsChart from './GhostStandingsChart'
+import { useIsFan } from '../../ui/fan'
+import GhostFanView from './FanView'
+import GhostFanNotes from './fanNotes'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { transform, toCsvRows } from './transform'
 import './queries'
+import { TryChips } from '../shared/tryChips'
+import { defaultCircuit, pickChips } from '../shared/tryOptions'
 import type { EraAffinityRow, CircuitOption, EraOption } from './queries'
 
 const DEFAULT_ERA = 'post2022'
@@ -46,8 +51,9 @@ function Select({
 
 export default function GhostStandingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const fan = useIsFan()
 
-  const circuitId = searchParams.get('circuit') ?? ''
+  const urlCircuitId = searchParams.get('circuit') ?? ''
   const eraKey = searchParams.get('era') ?? DEFAULT_ERA
   const minRaces = searchParams.get('min') ?? DEFAULT_MIN_RACES
 
@@ -69,6 +75,9 @@ export default function GhostStandingsPage() {
     label: e.era_label,
   }))
 
+  // An explicit ?circuit wins; otherwise open on a well-known circuit from the loaded list (not written to the URL).
+  const circuitId = urlCircuitId || defaultCircuit(circuitOptions)
+  const chips = pickChips(circuitOptions, 3)
   const ready = Boolean(circuitId && eraKey)
   const { data, isLoading: dataLoading, error } = useQuery<EraAffinityRow[]>(
     'ghost-race-standings.data',
@@ -79,7 +88,10 @@ export default function GhostStandingsPage() {
   // Pre-filter by minimum race count so the leader (and gap-to-leader) is the fastest
   // driver among the survivors, then rank.
   const minN = Number(minRaces) || 1
-  const filtered = (data ?? []).filter(r => r.n_obs >= minN)
+  const enoughRaces = (data ?? []).filter(r => r.n_obs >= minN)
+  // Fan view: a driver with one race has no estimate (NULL), which would break the ranking and the CSV. Count them.
+  const filtered = fan ? enoughRaces.filter(r => Number.isFinite(r.shrunk_affinity_s)) : enoughRaces
+  const noEstimate = enoughRaces.length - filtered.length
   const result = filtered.length ? transform(filtered) : null
 
   // No driver at all at this (circuit, era) → genuine empty state; rows exist but all
@@ -89,6 +101,8 @@ export default function GhostStandingsPage() {
   const allFilteredOut = settled && (data?.length ?? 0) > 0 && result === null
 
   const selectors = (
+    <>
+    <TryChips chips={chips} value={circuitId} onSelect={v => setParam('circuit', v)} />
     <div className="flex flex-wrap gap-4 mb-6">
       <Select
         label="Circuit"
@@ -111,6 +125,7 @@ export default function GhostStandingsPage() {
         options={MIN_RACES_OPTIONS.map(n => ({ value: n, label: `≥ ${n}` }))}
       />
     </div>
+    </>
   )
 
   const eraLabel = result?.eraLabel ?? (eraKey === 'pre2022' ? '2018–2021' : '2022–2024')
@@ -121,15 +136,15 @@ export default function GhostStandingsPage() {
   return (
     <FeaturePage
       title="What If the Cars Were Equal?"
-      hook="Strip the car advantage and re-rank every driver on pure pace. The ghost car standings reveal who's really fastest."
+      hook="Re-rank every driver with the car advantage modelled out. An estimate of who's quickest, not a verdict."
       badges={[
         {
           label: 'What It Means',
-          content: 'A driver topping the board at a circuit is the fastest there once the car is removed regardless of where their real machinery let them finish. It is a measure of the driver, not the team.',
+          content: 'A driver topping the board at a circuit is estimated to be the quickest there once the car effect is modelled out, regardless of where their real machinery let them finish. It is an estimate of the driver\'s contribution, not a verdict.',
         },
         {
           label: 'Why It Matters',
-          content: "Real finishing order is dominated by car performance. Equalising the car exposes which drivers genuinely master a track and which were flattered by quick machinery and the confidence column tells you when there are too few races to trust the number.",
+          content: "Real finishing order is dominated by car performance. Equalising the car suggests which drivers may master a track and which were flattered by quick machinery and the confidence column tells you when there are too few races to trust the number.",
         },
         {
           label: "How It's Calculated",
@@ -138,10 +153,13 @@ export default function GhostStandingsPage() {
       ]}
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
-      provenance={{ dataWindow: eraLabel, nObs: result?.entries.length }}
+      fanNotes={<GhostFanNotes />}
+      fanEmptyHint="Try another circuit or era."
+      provenance={{ dataWindow: eraLabel, nObs: result?.entries.length || undefined }}
       csvRows={result ? toCsvRows(result) : undefined}
       csvFilename={csvFilename}
-      isLoading={dataLoading && ready}
+      // Fan view also waits for the circuit list, so it never flashes "select a circuit" while the data boots.
+      isLoading={(dataLoading && ready) || (fan && optsLoading)}
       error={error}
     >
       {/* Selectors stay mounted in every state so the user can always recover a
@@ -153,10 +171,14 @@ export default function GhostStandingsPage() {
       {noDataAtAll && (
         <p className="text-sm text-muted py-6">No driver raced this circuit in the selected era try the other era.</p>
       )}
-      {allFilteredOut && (
+      {allFilteredOut && fan && noEstimate > 0 && (
+        <p className="text-sm text-muted py-6">Nobody has raced here often enough in this era for an estimate. Try the other era or another circuit.</p>
+      )}
+      {allFilteredOut && !(fan && noEstimate > 0) && (
         <p className="text-sm text-muted py-6">No driver meets the minimum race count for this circuit and era lower the “Min. races” filter.</p>
       )}
-      {result && <GhostStandingsChart result={result} />}
+      {result && fan && <GhostFanView result={result} noEstimate={noEstimate} />}
+      {result && !fan && <GhostStandingsChart result={result} />}
     </FeaturePage>
   )
 }

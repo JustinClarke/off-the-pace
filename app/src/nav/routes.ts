@@ -81,7 +81,7 @@ export const routes: RouteConfig[] = [
 
   // The Machine (ML)
   { path: '/ml', pillar: 'ml', label: 'The Machine' },
-  { path: '/ml/blind-test', pillar: 'ml', featureId: 15, label: 'Blind-Test Scoreboard' },
+  { path: '/ml/blind-test', pillar: 'ml', featureId: 15, label: 'Blind Test (on hold)' },
   { path: '/ml/simulator', pillar: 'ml', featureId: 16, label: 'Degradation Simulator' },
   { path: '/ml/metrics', pillar: 'ml', featureId: 17, label: 'Model Metrics' },
   { path: '/ml/edge-cases', pillar: 'ml', featureId: 46, label: 'Edge Cases', shipped: false },
@@ -91,6 +91,9 @@ export const routes: RouteConfig[] = [
 
   // Data Quality
   { path: '/data-quality', pillar: 'data-quality', featureId: 44, label: 'Data Quality Audit' },
+
+  // How it works (pipeline + assistant explainer)
+  { path: '/how-it-works', pillar: 'how-it-works', label: 'How it works' },
 
   // Roadmap (unshipped showcase)
   { path: '/roadmap', pillar: 'roadmap', label: 'Roadmap' },

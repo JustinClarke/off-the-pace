@@ -10,15 +10,19 @@
 //   driver_race.pit_stops  observed stops (actual_pit_lap, from stg_pits via int_pit_strategy_value).
 //
 // Lineage: _roadmap/_ai-integration/_evidence/ax-07-lineage/lineage.json. teammate_gap_s, its CI and
-// paired n use int_lap_air_state only to choose laps (the rain filter through int_track_evolution),
-// so they are T with the AIR_STATE_FILTER caveat (HD13). Nothing here reads a dirty-air column,
-// a decomposition component or the taxed residual.
+// paired n are class T with no air-state filter (re-audited 2026-11-28). Paired laps keep every lap
+// with lap_time_s present, int_event_corrections.correction_weight = 1 and
+// int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); the tyre term comes from
+// int_compound_cliff_predicted, which has no air-state ancestor. Traffic is not an eligibility
+// filter: laps spent following other cars are kept, so time lost in traffic is inside the gap
+// (caveat TRAFFIC_IN_GAP). Nothing here reads a dirty-air column, a decomposition component or
+// the taxed residual.
 import { defineKind } from '../kinds'
 import type { CardIndex, QueryRunner } from '../kinds'
 import { transform as cautionTransform } from '../../../features/race-control/transform'
 import type { CautionLapRow } from '../../../features/race-control/queries'
 import '../../../features/race-control/queries'
-import type { CoverageRow, PitStopRow, RatingRow, ResultRow } from './queries'
+import type { CoverageRow, FastestLapRow, PitStopRow, RatingRow, ResultRow } from './queries'
 import './queries'
 
 export interface RaceParams {
@@ -28,6 +32,15 @@ export interface RaceParams {
 
 /** TX-01: below this many paired laps the CI is NULL and the rating is suppressed. */
 export const MIN_PAIRED_LAPS = 6
+/**
+ * The race-gap range is a NOMINAL 95% order-statistic range that treats laps as independent. Held-out
+ * coverage was 90.7% (2018-2022 train 91.7%): _roadmap/_ai-integration/_evidence/TX-34-2026-11-28/README.md
+ * section 4. interval.level stays the nominal level; answers must not call it a plain 95% interval.
+ */
+export const INTERVAL_NOMINAL_LEVEL = 0.95
+export const INTERVAL_TESTED_COVERAGE = 0.907
+// Fan-facing note: the range is shown as approximate, never as a plain 95% interval.
+const INTERVAL_NOTE = 'approximate range'
 /** Display precision for the gap and its CI (the mart is at millisecond precision). */
 export const GAP_DECIMALS = 3
 
@@ -35,7 +48,7 @@ export const COVERAGE_TEXT: Record<string, string> = {
   OK: 'rated: telemetry, dry pairs and tyre data present',
   NO_RACING_LAPS: 'no valid racing laps, so nothing is rated',
   ALL_WET_NO_DRY_PAIRS: 'wet race: no dry paired laps, so no driver is rated',
-  NO_TELEMETRY: 'no position telemetry: lap times rate, but the air-state lap filters could not run',
+  NO_TELEMETRY: 'no position telemetry: lap times still rate, but traffic exposure cannot be measured',
   TYRE_QA_QUARANTINED: 'tyre data quarantined: tyre-based numbers are withheld',
   TYRE_LIFE_PARTIAL: 'tyre life partly missing: tyre-based numbers are thin',
 }
@@ -136,14 +149,18 @@ export const raceTeammateGap = defineKind<RaceParams, GapComputed>({
   nUnit: 'laps',
   source: {
     mart: 'mart_race_driver_summary',
-    columns: ['teammate_gap_s', 'teammate_id', 'ci_low', 'ci_high', 'paired_lap_count', 'rating_trust_label'],
+    columns: ['teammate_gap_s', 'teammate_id', 'ci_low', 'ci_high', 'paired_lap_count', 'rating_trust_label', 'gap_evidence'],
     feature: null,
     query: 'cards.race-ratings',
     transform: null,
   },
+  // Owner ruling 2026-11-28 (Q5): traffic exposure is class TRAFFIC. This one column is read ONLY to
+  // choose TRAFFIC_IMBALANCE_SENSITIVE / TRAFFIC_UNMEASURED; its value, the exposure counts and the
+  // sensitivity median are never carried, projected or displayed.
+  caveatColumns: ['traffic_sensitivity'],
   route: null,
   docsSlug: null,
-  rev: 1,
+  rev: 3,
   enumerate: coverageRaces,
   async compute({ race_id }, q) {
     const [results, ratings, cov] = await Promise.all([
@@ -170,17 +187,36 @@ export const raceTeammateGap = defineKind<RaceParams, GapComputed>({
           shared_input_group: 'race_rating',
           coverage_reason: coverage?.coverage_reason ?? null,
           teammate_id: r?.teammate_id ?? null,
+          // Evidence class (2026-11-28). null = the row lacks the column (older export): unknown.
+          gap_evidence: r?.gap_evidence ?? null,
+          // The tyre adjustment (2026-11-19) predates gap_evidence (2026-11-28), so an export that has
+          // gap_evidence is tyre-adjusted; one without it (the 2026-11-08 export) is not. Answers say
+          // "after the tyre adjustment" only when this is true (policy GAP_NOT_TYRE_ADJUSTED).
+          tyre_adjusted: r ? r.gap_evidence != null : null,
         },
+        // Not published: assembleCard passes it to caveatRules, then drops it.
+        caveat_inputs: { traffic_sensitivity: r?.traffic_sensitivity ?? null },
       }
       if (why || !r) return { ...base, value: null, display: null, n: 0, interval: null, unavailable_reason: why ?? 'not rated' }
       // Raw mart values (no pre-rounding: rounding to 4 dp then displaying at 3 dp would double-round
       // a half-millisecond median). The model projection trims float noise (6 significant digits).
       const v = r.teammate_gap_s as number
       const interval =
-        r.ci_low === null || r.ci_high === null ? null : { low: r.ci_low, high: r.ci_high, level: 0.95, source_columns: ['ci_low', 'ci_high'] }
-      const notes = [`median of ${r.paired_lap_count} paired laps`]
-      if (r.rating_trust_label === 'thin') notes.push('thin')
-      if (coverage?.coverage_reason === 'NO_TELEMETRY') notes.push('no telemetry: rain filter did not run')
+        r.ci_low === null || r.ci_high === null ? null : { low: r.ci_low, high: r.ci_high, level: INTERVAL_NOMINAL_LEVEL, source_columns: ['ci_low', 'ci_high'] }
+      // Fan-facing notes, in plain words. Each qualitative note keeps the wording its policy rule requires.
+      const adjusted = r.gap_evidence != null
+      const notes = [`median of ${r.paired_lap_count} clean paired laps, ${adjusted ? 'tyre-adjusted' : 'no tyre adjustment'}`]
+      if (r.rating_trust_label === 'thin') notes.push('few laps')
+      const ev = r.gap_evidence ?? null
+      // Read only to choose the qualitative note; the raw value never reaches the card.
+      const ts = r.traffic_sensitivity ?? null
+      if (ev === 'close') notes.push('too close to call: within 0.2 s per lap either way')
+      else if (ev === 'uncertain') notes.push('no clear winner: the range includes zero')
+      if (interval) notes.push(INTERVAL_NOTE)
+      notes.push('traffic can affect it')
+      if (ts === 'not_robust') notes.push('sensitive to measured traffic imbalance')
+      else if (ts === 'unmeasured') notes.push('traffic not measured on most laps')
+      if (coverage?.coverage_reason === 'NO_TELEMETRY') notes.push('no position data: traffic not measured')
       return {
         ...base,
         value: v,
@@ -191,7 +227,13 @@ export const raceTeammateGap = defineKind<RaceParams, GapComputed>({
     })
   },
   pageParams: () => ({}),
-  caveatRules: [{ code: 'AIR_STATE_FILTER', when: (o) => o.value !== null }],
+  // TRAFFIC_IMBALANCE_SENSITIVE / TRAFFIC_UNMEASURED decide from o.caveat_inputs (the row's
+  // traffic_sensitivity, unpublished). null or absent (older export): no traffic caveat.
+  caveatRules: [
+    { code: 'TRAFFIC_IN_GAP', when: (o) => o.value !== null },
+    { code: 'TRAFFIC_IMBALANCE_SENSITIVE', when: (o) => o.value !== null && o.caveat_inputs?.traffic_sensitivity === 'not_robust' },
+    { code: 'TRAFFIC_UNMEASURED', when: (o) => o.value !== null && o.caveat_inputs?.traffic_sensitivity === 'unmeasured' },
+  ],
   onScreen: () => [],
 })
 
@@ -327,4 +369,105 @@ export const driverRacePitStops = defineKind<RaceParams, PitStopRow[]>({
   onScreen: () => [],
 })
 
-export const cardKinds = [raceResult, raceTeammateGap, raceCoverage, raceCautions, driverRacePitStops]
+// ---------------------------------------------------------------- race.fastest_lap
+// The fastest valid timed lap of the race (fct_lap_residuals.lap_time_s, observed). Not the official
+// fastest-lap award: no published table carries it. See queryFastestLap for the one known difference.
+const fmtLapTime = (s: number) => {
+  const m = Math.floor(s / 60)
+  const rest = (s - m * 60).toFixed(3).padStart(6, '0')
+  return m > 0 ? `${m}:${rest}` : rest
+}
+
+export const raceFastestLap = defineKind<RaceParams, FastestLapRow[]>({
+  kind: 'race.fastest_lap',
+  class: 'T',
+  metric: 'fastest_valid_lap_time_s',
+  label: 'measured',
+  unit: 's',
+  intervalKind: 'none',
+  intervalLevel: null,
+  nUnit: 'laps',
+  source: {
+    mart: 'fct_lap_residuals',
+    columns: ['lap_time_s', 'lap_number', 'driver_id', 'constructor_id'],
+    feature: null,
+    query: 'cards.race-fastest-lap',
+    transform: null,
+  },
+  route: null,
+  docsSlug: null,
+  rev: 1,
+  enumerate: coverageRaces,
+  compute: ({ race_id }, q) => q.run<FastestLapRow[]>('cards.race-fastest-lap', { race_id }),
+  refusal: (rows) => (rows.length ? null : 'no valid timed laps published for this race, so no fastest lap'),
+  ids: ({ race_id }) => [`race.fastest_lap:${race_id}`],
+  build(p, rows) {
+    const r = rows[0]
+    if (!r) return []
+    return [
+      {
+        key: [p.race_id],
+        scope: { ...raceScope(p), driver_id: r.driver_id, constructor_id: r.constructor_id, lap: r.lap_number },
+        value: r.lap_time_s,
+        display: `${r.driver_id}, ${fmtLapTime(r.lap_time_s)} on lap ${r.lap_number} (fastest valid timed lap; deleted laps are not counted)`,
+        n: r.n_laps,
+        interval: null,
+        pageParams: {},
+      },
+    ]
+  },
+  pageParams: () => ({}),
+  caveatRules: [],
+  onScreen: () => [],
+})
+
+// ---------------------------------------------------------------- race.winner
+// Who won: the classified P1 in stg_results (the same rows as race.result, which needs a driver to
+// ask for). One card per race so "who won race X" is answerable without knowing the driver.
+export const raceWinner = defineKind<RaceParams, ResultRow[]>({
+  kind: 'race.winner',
+  class: 'T',
+  metric: 'race_winner',
+  label: 'measured',
+  unit: null,
+  intervalKind: 'none',
+  intervalLevel: null,
+  nUnit: 'races',
+  source: {
+    mart: 'stg_results',
+    columns: ['finish_position', 'grid_position', 'status', 'is_classified'],
+    feature: null,
+    query: 'cards.race-results',
+    transform: null,
+  },
+  route: null,
+  docsSlug: null,
+  rev: 1,
+  enumerate: coverageRaces,
+  compute: ({ race_id }, q) => q.run<ResultRow[]>('cards.race-results', { race_id }),
+  refusal: (rows) => (rows.length ? null : 'no result rows for this race in stg_results'),
+  ids: ({ race_id }) => [`race.winner:${race_id}`],
+  build(p, rows) {
+    const w = rows.find((r) => r.is_classified === true && r.finish_position === 1)
+    if (!w) {
+      return [{ key: [p.race_id], scope: raceScope(p), value: null, display: null, n: 0, interval: null, pageParams: {}, unavailable_reason: 'no classified winner in the results for this race' }]
+    }
+    const grid = w.grid_position === null ? 'grid unknown' : w.grid_position === 0 ? 'pit lane start' : `grid P${w.grid_position}`
+    return [
+      {
+        key: [p.race_id],
+        scope: { ...raceScope(p), driver_id: w.driver_id, constructor_id: w.constructor_id },
+        value: w.driver_id,
+        display: `${w.driver_id} won from ${grid}`,
+        n: 1,
+        interval: null,
+        pageParams: {},
+      },
+    ]
+  },
+  pageParams: () => ({}),
+  caveatRules: [],
+  onScreen: () => [],
+})
+
+export const cardKinds = [raceResult, raceTeammateGap, raceCoverage, raceCautions, driverRacePitStops, raceFastestLap, raceWinner]

@@ -193,8 +193,7 @@ export async function listValues(input: ListValuesInput): Promise<ListValuesResu
   } else if (input.domain === 'columns' || input.domain === 'card_kind') {
     const p = providers[input.domain]
     if (!p) {
-      const waits = input.domain === 'columns' ? 'AX-05 (catalogue)' : 'AX-04 (registry)'
-      result = { status: 'no_data', rows: [], note: `No ${input.domain} provider registered yet; waits on ${waits}.` }
+      result = { status: 'no_data', rows: [], note: `No ${input.domain} provider registered yet.` }
     } else {
       const rows: EntityRow[] = p().map(x => ({
         domain: input.domain, code: x.code, display: x.display, aliases: x.aliases ?? [],

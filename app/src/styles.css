@@ -11,6 +11,10 @@
     --color-text-muted: 107 114 128;
     --color-accent: 225 6 0;
     --color-accent-subtle: 255 241 241;
+    /* "Your driver" highlight: gold, so it never reads as the red/green of faster/slower. */
+    --color-favourite: 161 98 7;
+    /* Hard tyre fill (stone-400 here, near white on dark). */
+    --color-tyre-hard: 168 162 158;
 
     --radius: 0.5rem;
     --sidebar-width: 220px;
@@ -25,6 +29,8 @@
     --color-text-muted: 161 161 170;
     --color-accent: 225 6 0;
     --color-accent-subtle: 80 2 2;
+    --color-favourite: 250 204 21;
+    --color-tyre-hard: 240 240 240;
   }
 
   * {
@@ -44,4 +50,27 @@
   .border-border { border-color: rgb(var(--color-border)); }
   .text-muted { color: rgb(var(--color-text-muted)); }
   .text-accent { color: rgb(var(--color-accent)); }
+}
+
+/* Fan view controls. FeaturePage sets data-view="fan" on its root in Fan view only, so Engineer view never matches.
+   Turns the mono, uppercase, 11px pickers into readable 40px sans controls without touching each page's markup. */
+@layer components {
+  [data-view='fan'] select {
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.9375rem;
+    min-height: 2.5rem;
+    border-radius: 0.625rem;
+    padding-left: 0.75rem;
+    max-width: 100%;
+  }
+  /* A long option (a circuit name) must not push the page sideways on the narrowest phones. */
+  [data-view='fan'] div:has(> select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-view='fan'] label.uppercase {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.8125rem;
+  }
 }

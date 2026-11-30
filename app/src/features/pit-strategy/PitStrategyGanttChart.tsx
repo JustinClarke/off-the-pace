@@ -23,6 +23,11 @@ const VERDICT_LABELS: Record<string, string> = {
   unknown: 'unknown',
 }
 
+// The published hard-tyre colour is near white and disappears on the light theme, so it follows the theme.
+function fillColor(compound: string | null): string {
+  return compound?.toUpperCase() === 'HARD' ? 'rgb(var(--color-tyre-hard))' : compoundColor(compound)
+}
+
 export default function PitStrategyGanttChart({ result }: Props) {
   const { stints, totalLaps, verdictCounts, totalOpportunityCostS, topCostStints } = result
 
@@ -48,7 +53,7 @@ export default function PitStrategyGanttChart({ result }: Props) {
       <Gantt
         stints={stints}
         totalLaps={totalLaps}
-        compoundColor={compoundColor}
+        compoundColor={fillColor}
       />
 
       {/* Top cost stints */}
@@ -62,10 +67,10 @@ export default function PitStrategyGanttChart({ result }: Props) {
                 className="flex items-center gap-3 py-1.5 text-xs"
               >
                 <span className="font-mono text-[rgb(var(--color-text))] w-10">{s.driverId}</span>
-                <TechTooltip content={s.compound}>
+                <TechTooltip content={s.compound ?? 'Compound not recorded'}>
                   <span
                     className="w-2.5 h-2.5 rounded-sm flex-shrink-0 cursor-help"
-                    style={{ background: compoundColor(s.compound) }}
+                    style={{ background: fillColor(s.compound) }}
                   />
                 </TechTooltip>
                 <span className="text-muted flex-1">

@@ -11,6 +11,10 @@ import { lineColor } from './colors'
 import './queries'
 import type { EraRatingRow } from './queries'
 import { TechTooltip } from '../../ui/TechTooltip'
+import { useFavouriteDriver } from '../../state/favouriteDriver'
+import { useIsFan } from '../../ui/fan'
+import EraRatingsFanView from './FanView'
+import { fanSelection, seriesPeaks } from './fanTakeaway'
 
 const DEFAULT_SELECTED_N = 6
 const COHORT_ORDER: SpanCohort[] = ['bridge', 'full-span', 'joined', 'left', 'cameo']
@@ -22,6 +26,7 @@ export default function EraRatingsTimelinePage() {
     undefined
   )
 
+  const { favourite, isFavourite } = useFavouriteDriver()
   const result = data ? transform(data) : null
   const [selected, setSelected] = useState<string[]>([])
   const [showCI, setShowCI] = useState(false)
@@ -29,7 +34,10 @@ export default function EraRatingsTimelinePage() {
   // Set default selection once data arrives
   useEffect(() => {
     if (result && selected.length === 0) {
-      setSelected(topDriversByConfidence(result.series, DEFAULT_SELECTED_N))
+      // Your driver (when they are in the data) joins the default selection.
+      const top = topDriversByConfidence(result.series, DEFAULT_SELECTED_N)
+      const withFav = favourite && result.series.some(s => s.driver_id === favourite) && !top.includes(favourite)
+      setSelected(withFav ? [...top, favourite] : top)
     }
   }, [result])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -44,7 +52,13 @@ export default function EraRatingsTimelinePage() {
   function selectAll() { setSelected(allDrivers) }
   function clearAll() { setSelected([]) }
 
-  const csvRows = result ? toCsvRows(result, selected) : undefined
+  // Fan view draws its own lines (top peaks, your driver, one extra pick); the Engineer selection is untouched.
+  const fan = useIsFan()
+  const [fanExtra, setFanExtra] = useState('')
+  const fanPeaks = fan && result && data ? seriesPeaks(result.series, data) : []
+  const fanSelected = fanSelection(fanPeaks, favourite, fanExtra)
+
+  const csvRows = result ? toCsvRows(result, fan ? fanSelected : selected) : undefined
 
   // Stable per-driver line colour, keyed by rating-sorted selection order so the
   // chart and the career-span timeline agree on each driver's hue.
@@ -90,8 +104,28 @@ export default function EraRatingsTimelinePage() {
       isLoading={isLoading}
       error={error}
       isEmpty={result?.series.length === 0}
+      fanNotes={
+        <p>
+          Each line shows how far a driver was ahead of or behind their teammate in the same car, season by season, in
+          seconds a lap. Ahead is lower on the chart. The teammate comparison cancels the car and the 2022 rule change,
+          but a change of teammate can move a line as much as a change in the driver. These are estimates: seasons with
+          few races are less certain and have a wider likely range. Drivers with at least 8 races on each side of 2022
+          are drawn as solid lines, others as dashed.
+        </p>
+      }
     >
-      {result && (
+      {result && fan && (
+        <EraRatingsFanView
+          result={result}
+          peaks={fanPeaks}
+          selected={fanSelected}
+          extra={fanExtra}
+          onExtra={setFanExtra}
+          showRange={showCI}
+          onShowRange={setShowCI}
+        />
+      )}
+      {result && !fan && (
         <div className="flex flex-col gap-6">
           {/* ── Rating chart (all seasons) ─────────────────────────── */}
           <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
@@ -125,6 +159,7 @@ export default function EraRatingsTimelinePage() {
                 seasonRange={result.seasonRange}
                 colorOf={colorOf}
                 emphasised={hovered}
+                isFavourite={isFavourite}
               />
             )}
           </section>
@@ -169,6 +204,7 @@ export default function EraRatingsTimelinePage() {
                 colorOf={colorOf}
                 hovered={hovered}
                 onHover={setHovered}
+                isFavourite={isFavourite}
               />
             </div>
           </section>

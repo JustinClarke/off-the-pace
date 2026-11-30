@@ -2,6 +2,7 @@
 import { createDispatcher } from '../core/dispatcher'
 import { demoCards, demoStore, system, tools, toolsJson, okQuery } from '../core/testKit'
 import type { DrawerRuntime } from './runtime'
+import type { EntityRow } from '../listValues'
 import type { Card } from '../cards/card.types'
 
 export { demoCards }
@@ -12,11 +13,12 @@ export const card = (id: string): Card => {
   return c
 }
 
-export function fakeRuntime(catalogueVersion = 'cat-1'): DrawerRuntime {
+export function fakeRuntime(catalogueVersion = 'cat-1', entities: readonly EntityRow[] = []): DrawerRuntime {
   const store = demoStore()
   return {
     store,
     catalogueVersion,
+    entities,
     newDispatcher: () =>
       createDispatcher({
         tools,
@@ -24,7 +26,7 @@ export function fakeRuntime(catalogueVersion = 'cat-1'): DrawerRuntime {
         listValues: async () => ({ status: 'ok', rows: [] }),
         queryData: async () => okQuery(),
       }),
-    loopDeps: (model, dispatcher) => ({ model, dispatcher, store, system, toolsJson }),
+    loopDeps: (model, dispatcher) => ({ model, dispatcher, store, system, toolsJson, entities }),
   }
 }
 

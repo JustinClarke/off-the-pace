@@ -78,3 +78,44 @@ export function validateArgs(def: ToolDef, args: unknown): ArgError | null {
   if ((args as Record<string, unknown>).__unparsable) return { reason: 'arguments were not valid JSON' }
   return check(params, args, 'arguments', true)
 }
+
+/**
+ * Repair argument slips a small model makes that have exactly one reading, before validation, so they do not
+ * burn a tool round (seen with gpt-oss-20b: kinds ["winner"], view on a race lookup, season null). Never guesses:
+ * - any tool: an optional argument (or scope key) given as null is absent.
+ * - get_fact_cards: a kind given without its prefix maps to the single allowed kind ending in ".<kind>";
+ *   when a valid bundle is given, kinds that still are not allowed are dropped (the bundle carries the recipe).
+ *   A bundle reads one scope, so a scope split over several objects ([{race_id}, {driver_id}]) with no key given
+ *   two different values is joined into one.
+ * - list_values: view applies only to domain "columns"; elsewhere it is dropped.
+ * Returns the (possibly) repaired arguments; the input is not mutated.
+ */
+export function normalizeArgs(def: ToolDef, args: unknown): unknown {
+  if (!isObj(args)) return args
+  const props = def.function.parameters.properties ?? {}
+  const out: Record<string, unknown> = { ...args }
+  const required = def.function.parameters.required ?? []
+  for (const [k, v] of Object.entries(out)) if (v === null && !required.includes(k)) delete out[k]
+  if (Array.isArray(out.scopes)) {
+    out.scopes = out.scopes.map((s) => (isObj(s) ? Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null)) : s))
+  }
+  if (def.function.name === 'get_fact_cards' && Array.isArray(out.kinds)) {
+    const allowedKinds = (props.kinds?.items?.enum ?? []) as unknown[]
+    const bundleOk = typeof out.bundle === 'string' && ((props.bundle?.enum as unknown[] | undefined)?.includes(out.bundle) ?? false)
+    const kinds = (out.kinds as unknown[]).map((k) => {
+      if (typeof k !== 'string' || allowedKinds.includes(k)) return k
+      const hits = allowedKinds.filter((a) => typeof a === 'string' && a.endsWith('.' + k))
+      return hits.length === 1 ? hits[0] : k
+    })
+    const kept = bundleOk ? kinds.filter((k) => allowedKinds.includes(k)) : kinds
+    if (kept.length) out.kinds = kept
+    else delete out.kinds
+  }
+  if (def.function.name === 'get_fact_cards' && typeof out.bundle === 'string' && Array.isArray(out.scopes) && out.scopes.length > 1 && out.scopes.every(isObj)) {
+    const parts = out.scopes as Record<string, unknown>[]
+    const joined = Object.assign({}, ...parts) as Record<string, unknown>
+    if (parts.every((s) => Object.entries(s).every(([k, v]) => joined[k] === v))) out.scopes = [joined]
+  }
+  if (def.function.name === 'list_values' && out.view !== undefined && out.domain !== 'columns') delete out.view
+  return out
+}

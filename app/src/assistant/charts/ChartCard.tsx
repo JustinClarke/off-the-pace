@@ -31,7 +31,7 @@ function Plot({ chart }: { chart: StoredChart }) {
   if (spec.type === 'scatter') {
     return (
       <ScatterChart {...common}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-border))" />
         <XAxis type="number" dataKey="x" tick={AXIS} name={spec.x.label} domain={['auto', 'auto']} />
         <YAxis type="number" dataKey="y" tick={AXIS} name={spec.y.label} domain={['auto', 'auto']} />
         <Tooltip />
@@ -46,7 +46,7 @@ function Plot({ chart }: { chart: StoredChart }) {
   if (spec.type === 'bar') {
     return (
       <BarChart data={rows} {...common}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-border))" />
         {xAxis}
         {yAxis}
         <Tooltip />
@@ -59,7 +59,7 @@ function Plot({ chart }: { chart: StoredChart }) {
   }
   return (
     <LineChart data={rows} {...common}>
-      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+      <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--color-border))" />
       {xAxis}
       {yAxis}
       <Tooltip />
@@ -73,7 +73,7 @@ function Plot({ chart }: { chart: StoredChart }) {
 
 export function ChartCardView({ chart, height = 320 }: { chart: StoredChart; height?: number }) {
   return (
-    <figure className="rounded border border-white/10 p-3" aria-label={chart.spec.title}>
+    <figure className="rounded-xl border border-border p-3" aria-label={chart.spec.title}>
       <figcaption className="mb-2 text-sm font-medium">{chart.spec.title}</figcaption>
       <ErrorBoundary>
         <ResponsiveContainer width="100%" height={height}>
@@ -81,7 +81,7 @@ export function ChartCardView({ chart, height = 320 }: { chart: StoredChart; hei
         </ResponsiveContainer>
       </ErrorBoundary>
       <p className="mt-2 text-xs text-muted">
-        <span>computed_not_card</span>
+        <span>Calculated from published data</span>
         {' · '}
         {chart.series.map((s, i) => (
           <span key={i}>

@@ -5,8 +5,10 @@ import { registerParquet } from '../../data/duckdb/register'
 export interface LapAirStateRow {
   driver_id: string
   lap_number: number
-  air_state_dominant: string
-  dirty_air_thermal_load_surface: number
+  /** NULL where the lap has no air reading. */
+  air_state_dominant: string | null
+  /** NULL where the load was not measured. */
+  dirty_air_thermal_load_surface: number | null
   /**
    * Closest gap to the car ahead on this lap, in seconds, by crossing time:
    * the difference between the two cars' session-clock crossings of the same

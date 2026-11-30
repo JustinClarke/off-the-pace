@@ -67,7 +67,9 @@ describe('AX-13 dry run: 3 STUB answers end to end', () => {
     expect(tr.answer).toContain(S.pit)
     expect(tr.answer).toContain(S.heldMeasures)
     const gap = demoCards.find((c) => c.id === 'race.teammate_gap:2024_1:VER')!
-    expect(tr.answer).toContain(Math.abs(gap.value as number).toFixed(3))
+    expect(tr.answer).toContain(Math.abs(gap.value as number).toFixed(2))
+    expect(tr.answer).toContain('Traffic can affect this comparison')
+    expect(tr.answer).not.toMatch(/tyre adjustment/) // the demo card is from the older, unadjusted export
     expect(grades[0].checks.expected_value.pass).toBe(true)
   })
 
@@ -97,7 +99,7 @@ describe('AX-13 teammate_race minimum wording (AX-10 finding 7)', () => {
   ]
   const parts = {
     gap: `Verstappen was ${Math.abs(gap.value as number).toFixed(3)} s per lap faster than Perez, the teammate-paired median gap [card ${gap.id}].`,
-    air: 'The laps were chosen with the air-state filter; it is not a dirty-air estimate.',
+    air: 'Traffic laps were kept, so any time either driver lost in traffic is inside the gap.',
     pit: S.pit,
     heldMeasures: S.heldMeasures,
   }
@@ -107,7 +109,7 @@ describe('AX-13 teammate_race minimum wording (AX-10 finding 7)', () => {
     rounds: 2, repaired: false, repair_skipped: false, first_draft_failed: [], loop_notes: [], usage_rounds: [],
   })
 
-  it('gap + air-state clause + the two system.md sentences pass every check', () => {
+  it('gap + traffic clause + the two system.md sentences pass every check', () => {
     expect(grade(q, run(Object.values(parts).join(' ')), table).failures).toEqual([])
   })
   for (const drop of Object.keys(parts) as (keyof typeof parts)[])

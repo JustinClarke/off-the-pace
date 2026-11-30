@@ -26,7 +26,8 @@ export interface SeasonRow {
   ego_driver_id: string
   ego_constructor_id: string | null
   mean_raw_delta: number
-  mean_adjusted_delta: number
+  /** NULL where no race has a team baseline to adjust against (team unrecorded). */
+  mean_adjusted_delta: number | null
   sd_adjusted_delta: number | null
   n_races: number
   total_laps: number

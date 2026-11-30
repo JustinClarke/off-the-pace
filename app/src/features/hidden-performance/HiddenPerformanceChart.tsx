@@ -85,9 +85,9 @@ export function RaceChart({ data }: { data: HiddenPerformanceEntry[] }) {
 export function SeasonChart({ data }: { data: SeasonEntry[] }) {
   return (
     <RankedTable
+      // Already ordered by the query (mean adjusted delta, best first, missing last). Sorting here would read a
+      // missing mean as 0.
       rows={data as unknown as Record<string, unknown>[]}
-      sortKey="meanAdjustedDelta"
-      sortDir="asc"
       initialRows={30}
       columns={[
         { key: 'driver', header: 'Driver', align: 'left' },

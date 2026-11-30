@@ -4,13 +4,15 @@ import { registerParquet } from '../../data/duckdb/register'
 
 export interface CornerPhaseRow {
   driver_id: string
-  braking_skill_s: number
-  mid_corner_skill_s: number
-  exit_skill_s: number
-  braking_skill_z: number
-  mid_corner_skill_z: number
-  exit_skill_z: number
-  corner_skill_index: number
+  braking_skill_s: number | null
+  mid_corner_skill_s: number | null
+  exit_skill_s: number | null
+  /** A phase score is NULL when the driver has too few measured corners for it. */
+  braking_skill_z: number | null
+  mid_corner_skill_z: number | null
+  exit_skill_z: number | null
+  /** NULL when any phase score is missing. */
+  corner_skill_index: number | null
   mapped_corners: number
 }
 

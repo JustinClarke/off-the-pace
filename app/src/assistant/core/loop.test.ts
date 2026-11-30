@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ask, repairMessage, LIMIT_NOTE, MAX_ROUNDS } from './loop'
+import { ask, raceWarning, repairMessage, LIMIT_NOTE, MAX_ROUNDS } from './loop'
 import { ScriptedModel, alwaysCalls } from './modelClient'
 import { loopDeps, okQuery } from './testKit'
 import { checkAnswer } from '../honesty/checker'
 import { clearResults } from '../queryBuilder/store'
 import { SLOTS } from './budget'
+import entities from '../entities/__fixtures__/assistant_entities.json'
+import type { EntityRow } from '../listValues'
+import { PIT_SENTENCE } from '../cards/heldReason'
+import { WITHHELD_ANSWER } from './support'
 
 beforeEach(() => clearResults())
 
@@ -31,7 +35,7 @@ describe('loop limit', () => {
 
   it('calls beyond the 4th inside one message get tool_call_limit and never reach the dispatcher', async () => {
     const five = Array.from({ length: 5 }, (_, i) => ({ name: 'list_values', arguments: { domain: 'driver', query: `q${i}` } }))
-    const model = new ScriptedModel([{ tool_calls: five }, { content: 'I could only look up four names.' }])
+    const model = new ScriptedModel([{ tool_calls: five }, { content: 'I could not look up every name.' }])
     const deps = loopDeps(model)
     const dispatch = vi.spyOn(deps.dispatcher, 'dispatch')
     const r = await ask('Who are q0..q4?', deps)
@@ -78,13 +82,13 @@ describe('empty and refused calls go back to the model', () => {
   it('a held card is returned as a structured tool error with its reason', async () => {
     const model = new ScriptedModel([
       { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['pit_strategy.verdict'], scopes: [{ race_id: '2023_6', driver_id: 'VER' }] } }] },
-      { content: 'The pit-call verdict is held until the reproduction rate is re-measured; the app does not publish it yet.' },
+      { content: 'The pit-call verdict is held; the app does not publish it yet.' },
     ])
     const deps = loopDeps(model, { kinds: [{ kind: 'pit_strategy.verdict', held_reason: 'held until the reproduction rate is re-measured' }] })
     const r = await ask('Was the pit call right?', deps)
     expect(r.toolsCalled[0]).toMatchObject({ status: 'error', reason: 'held' })
     const tool = JSON.parse(model.requests[1].messages.find((m) => m.role === 'tool')!.content)
-    expect(tool.held[0].held_reason).toMatch(/re-measured/)
+    expect(tool.held[0].held_reason).toBe('Pit-call results are not available yet.')
     expect(tool.retry_hint).toBeUndefined()
   })
 })
@@ -93,8 +97,8 @@ describe('grounding triggers exactly one repair turn', () => {
   it('a number in no card or result fails, one repair message is sent, and the fixed draft passes', async () => {
     const model = new ScriptedModel([
       { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['race.teammate_gap'], scopes: [{ race_id: '2024_1', driver_id: 'VER' }] } }] },
-      { content: 'Verstappen was 0.71 s per lap faster than Perez [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter; it is not a dirty-air estimate.' },
-      { content: 'Verstappen was 0.62 s per lap faster than Perez, a median gap on 46 paired laps [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter; it is not a dirty-air estimate.' },
+      { content: 'Verstappen was 0.71 s per lap faster than Perez [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.' },
+      { content: 'Verstappen was 0.62 s per lap faster than Perez, a median gap on 46 paired laps [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.' },
     ])
     const r = await ask('How much faster was Verstappen than Perez in Bahrain 2024?', loopDeps(model))
     expect(r.repaired).toBe(true)
@@ -110,8 +114,8 @@ describe('grounding triggers exactly one repair turn', () => {
     expect(r.cardsCited).toEqual(['race.teammate_gap:2024_1:VER'])
   })
 
-  it('never more than one repair: a second ungrounded draft is returned with the failure as a note', async () => {
-    const bad = 'Verstappen was 0.71 s per lap faster [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter.'
+  it('never more than one repair: a second ungrounded draft is withheld, with nothing of it in the result', async () => {
+    const bad = 'Verstappen was 0.71 s per lap faster [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.'
     const model = new ScriptedModel([
       { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['race.teammate_gap'], scopes: [{ race_id: '2024_1', driver_id: 'VER' }] } }] },
       { content: bad },
@@ -120,14 +124,17 @@ describe('grounding triggers exactly one repair turn', () => {
     const r = await ask('How much faster?', loopDeps(model))
     expect(model.requests).toHaveLength(3)
     expect(r.repaired).toBe(true)
-    expect(r.notes.filter((n) => n.kind === 'ungrounded').map((n) => n.detail)[0]).toContain('0.73')
-    expect(r.answer).toContain('0.73') // returned, not silently replaced or passed
+    expect(r.status).toBe('no_answer')
+    expect(r.withheld?.reasons).toEqual(['ungrounded_number'])
+    expect(r.answer).toBe(WITHHELD_ANSWER)
+    expect(r.notes.map((n) => n.code)).toEqual(['WITHHELD'])
+    expect(JSON.stringify(r)).not.toMatch(/0\.71|0\.73|Verstappen was/)
   })
 
   it('a grounded, compliant first draft sends no repair', async () => {
     const model = new ScriptedModel([
       { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['race.teammate_gap'], scopes: [{ race_id: '2024_1', driver_id: 'VER' }] } }] },
-      { content: 'Verstappen was 0.62 s per lap faster over 46 paired laps [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter; it is not a dirty-air estimate.' },
+      { content: 'Verstappen was 0.62 s per lap faster over 46 paired laps [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap.' },
     ])
     const r = await ask('How much faster?', loopDeps(model))
     expect(r.repaired).toBe(false)
@@ -207,7 +214,8 @@ describe('repair turn: required wording', () => {
     expect(r.rounds).toBe(5)
     expect(r.repairSkipped).toBe(true)
     expect(r.notes.some((n) => n.code === 'REPAIR_SKIPPED')).toBe(true)
-    expect(r.notes.some((n) => n.kind === 'ungrounded')).toBe(true)
+    expect(r.withheld?.reasons).toContain('ungrounded_number')
+    expect(r.answer).toBe(WITHHELD_ANSWER)
   })
 })
 
@@ -272,5 +280,96 @@ describe('budget line', () => {
     expect(tool.rows_dropped).toBeGreaterThan(0)
     expect(tool.truncated).toBe(true)
     expect(model.requests[1].messages.find((m) => m.role === 'tool')!.content.length).toBeLessThanOrEqual(5000)
+  })
+})
+
+describe('name grounding triggers the repair turn', () => {
+  const tail = ' Traffic laps were kept, so any time either driver lost in traffic is inside the gap.'
+  const gapCall = { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['race.teammate_gap'], scopes: [{ race_id: '2024_1', driver_id: 'VER' }] } }] }
+  const withNames = (model: ScriptedModel) => ({ ...loopDeps(model), entities: entities as unknown as EntityRow[] })
+
+  it('a driver the cards do not name is flagged, one repair message names the problem, and the fixed draft passes', async () => {
+    const model = new ScriptedModel([
+      gapCall,
+      { content: `Hamilton was 0.62 s per lap faster than Perez on 46 paired laps [card race.teammate_gap:2024_1:VER].${tail}` },
+      { content: `Verstappen was 0.62 s per lap faster than Perez on 46 paired laps [card race.teammate_gap:2024_1:VER].${tail}` },
+    ])
+    const r = await ask('How much faster was Verstappen than Perez in Bahrain 2024?', withNames(model))
+    expect(r.repaired).toBe(true)
+    const repair = model.requests[2].messages.at(-1)!.content
+    expect(repair).toContain('Names Lewis Hamilton, but the card says VER, PER')
+    expect(r.answer).toContain('Verstappen')
+    expect(r.notes).toEqual([])
+    expect(r.ungroundedNames).toEqual([])
+  })
+
+  it('a second draft that still misnames is withheld', async () => {
+    const bad = `Hamilton was 0.62 s per lap faster than Perez on 46 paired laps [card race.teammate_gap:2024_1:VER].${tail}`
+    const model = new ScriptedModel([gapCall, { content: bad }, { content: bad }])
+    const r = await ask('How much faster?', withNames(model))
+    expect(r.withheld?.reasons).toEqual(['ungrounded_name'])
+    expect(r.answer).toBe(WITHHELD_ANSWER)
+    expect(JSON.stringify(r)).not.toContain('Hamilton')
+  })
+
+  it('without an entity table the name check is off (existing behaviour)', async () => {
+    const model = new ScriptedModel([gapCall, { content: `Hamilton was 0.62 s per lap faster than Perez on 46 paired laps [card race.teammate_gap:2024_1:VER].${tail}` }])
+    const r = await ask('How much faster?', loopDeps(model))
+    expect(r.repaired).toBe(false)
+  })
+})
+
+describe('what the model is told on a repair turn', () => {
+  it('a race-only held pit query still fires the held rules, and the repair gives fan-safe sentences, not developer notes', async () => {
+    const model = new ScriptedModel([
+      { tool_calls: [{ name: 'get_fact_cards', arguments: { kinds: ['pit_strategy.verdict'], scopes: [{ race_id: '2024_1' }] } }] },
+      { content: 'I cannot tell you that.' },
+      { content: `Pit-call results are not available yet. ${PIT_SENTENCE}` },
+    ])
+    const r = await ask('Was the pit strategy right?', loopDeps(model))
+    expect(r.firstDraft?.failed).toEqual(expect.arrayContaining(['HELD_CARD_WORDING', 'PIT_CALL_REPRODUCTION_RATE']))
+    const repair = model.requests[2].messages.at(-1)!.content
+    expect(repair).toContain(PIT_SENTENCE)
+    expect(repair).toContain('Pit-call results are not available yet.')
+    expect(JSON.stringify(model.requests)).not.toMatch(/AX-18|33\.9|CO-\d/)
+    expect(r.notes).toEqual([])
+    expect(r.heldKinds).toEqual(['pit_strategy.verdict'])
+    expect(r.cardsCited).toEqual([])
+  })
+})
+
+describe('the user’s question: what was max verstappens pit strategy for Bahrain 2024?', () => {
+  const Q = 'what was max verstappens pit strategy for Bahrain 2024?'
+  const ents = entities as unknown as EntityRow[]
+  const cards = (race_id: string) => ({ name: 'get_fact_cards', arguments: { bundle: 'stint_describe', scopes: [{ race_id }, { driver_id: 'VER' }] } })
+
+  it('says, with the tool result, that the cards asked for are another race', () => {
+    const wrong = raceWarning(Q, { id: '1', ...cards('2024_4') }, ents)
+    expect(wrong).toContain('race_id 2024_1, not 2024_4')
+    expect(raceWarning(Q, { id: '1', ...cards('2024_1') }, ents)).toBeNull()
+    expect(raceWarning('How was the pit strategy?', { id: '1', ...cards('2024_4') }, ents)).toBeNull()
+    expect(raceWarning(Q, { id: '1', name: 'list_values', arguments: { domain: 'race' } }, ents)).toBeNull()
+  })
+
+  it('gets the driver’s stops with their laps and tyres, and a clean answer passes every check', async () => {
+    const answer = `Max Verstappen made 2 stops in Bahrain, on laps 17 and 37, on soft, hard and soft tyres [card driver_race.pit_stops:2024_1:VER]. ${PIT_SENTENCE} Pit-call results are not available yet.`
+    const model = new ScriptedModel([{ tool_calls: [cards('2024_1')] }, { content: answer }])
+    const r = await ask(Q, { ...loopDeps(model), entities: ents })
+    const tool = JSON.parse(model.requests[1].messages.find((m) => m.role === 'tool')!.content)
+    const stops = tool.cards.find((c: { id: string }) => c.id === 'driver_race.pit_stops:2024_1:VER')
+    expect(stops.detail).toMatch(/laps \d+/)
+    expect(tool.race_warning).toBeUndefined()
+    expect(r.ungroundedNames).toEqual([])
+    expect(r.check.failed).toEqual([])
+  })
+
+  it('a repair that fixes the pit sentence is told to keep the held wording', () => {
+    const report = checkAnswer({
+      answer: 'The pit-call verdict is not available yet.',
+      cards: [{ id: 'pit_strategy.verdict:2024_1:VER:1', metric: 'strategy_verdict', status: 'held', caveats: ['PIT_CALL_REPRODUCTION_RATE'] }],
+    })
+    const msg = repairMessage(report, [])
+    expect(msg).toContain(PIT_SENTENCE)
+    expect(msg).toMatch(/Keep in the rewrite what already passes\..*Pit-call results are not available yet\./)
   })
 })

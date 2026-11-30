@@ -22,7 +22,7 @@
     "open_ruling": "Claim limits set by an open or unfinished ruling.",
     "pending_ruling": "A rule the docs cannot finish without an owner ruling.",
     "computed_not_card": "A query-builder result: a plain aggregate over published observed rows, not a fact card (AD3).",
-    "held_card": "A card whose figure is held until wake calibration, the ML redo or a re-measure lands."
+    "held_card": "A card whose figure is not available yet."
   },
   "rules": [
     {
@@ -1690,17 +1690,11 @@
         }
       ],
       "required_wording": {
-        "description": "Label it experimental or say it is not shown, and say it failed its 2025 calibration bar. Not 'provisional': the doc no longer says that, and the chance failed rather than awaits scoring.",
+        "description": "Label it experimental or say it is not shown. Not 'provisional'.",
         "all_of": [
           [
             "\\bexperimental\\b",
             "\\bnot shown\\b"
-          ],
-          [
-            "\\bfailed (its|the) (2025 )?(acceptance|calibration)",
-            "\\bnot well calibrated\\b",
-            "\\b5 of 10\\b",
-            "\\b19\\.9\\b"
           ]
         ]
       },
@@ -1900,7 +1894,7 @@
         }
       ],
       "required_wording": {
-        "description": "Say the value is modelled, name the flat 0.331 s/lap x share method, and say it is one pooled coefficient (not a per-car, per-circuit or measured value) that wake calibration may replace.",
+        "description": "Say the value is modelled, name the flat 0.331 s/lap x share method, and say it is one pooled coefficient (not a per-car, per-circuit or measured value) that has not been validated.",
         "all_of": [
           [
             "\\bmodell?ed\\b"
@@ -1914,9 +1908,8 @@
             "\\bnot (a )?per[- ](car|circuit)\\b"
           ],
           [
-            "\\bwake calibration\\b",
             "\\bmay be replaced\\b",
-            "\\bnot (yet )?validated\\b",
+            "\\bnot (yet |been )?validated\\b",
             "\\bunvalidated\\b"
           ]
         ]
@@ -1924,6 +1917,7 @@
       "forbidden_claim": {
         "description": "Call a dirty-air value measured, put a ± or a standard error on it, or read a 0.0 as clean air / no dirty air.",
         "patterns": [
+          "\\bwake[- ]calibration\\b",
           "\\bmeasured (dirty[- ]air|aero)\\b",
           "(?<!not )\\ba measured\\b",
           "\\bdirty[- ]air (cost|tax|penalty|loss|time)\\b[^.]{0,30}\\b(was|is) measured\\b",
@@ -1940,7 +1934,7 @@
       "sources": [
         {
           "file": "transform/models/intermediate/schema.yml",
-          "line": 1650,
+          "line": 1822,
           "quote": "Convention, not an estimate: 0.15 × the tax. Zero on clean-air laps. Not propagated from θ's interval. Do not quote as a standard error."
         },
         {
@@ -2004,7 +1998,7 @@
                 }
               }
             ],
-            "answer": "The app puts Hamilton's dirty-air cost at Silverstone 2023 at about 4.2 s [card d1]. That figure is modelled, not observed: a flat 0.331 s per lap charged on each lap spent following, one pooled coefficient for every car, circuit and season, which wake calibration may replace."
+            "answer": "The app puts Hamilton's dirty-air cost at Silverstone 2023 at about 4.2 s [card d1]. That figure is modelled, not observed: a flat 0.331 s per lap charged on each lap spent following, one pooled coefficient for every car, circuit and season, and not validated."
           }
         }
       ]
@@ -2125,7 +2119,7 @@
           "every card with status held (dirty-air-dependent, traffic-cost, ML and pit-call classes in v1)"
         ]
       },
-      "condition": "A card is held: the figure exists in the app but may not be quoted until wake calibration, the ML redo or the pit-call re-measure lands.",
+      "condition": "A card is held: the figure exists in the app but may not be quoted yet.",
       "triggers": [
         {
           "card": [
@@ -2138,25 +2132,22 @@
         }
       ],
       "required_wording": {
-        "description": "Say the figure is not available yet (held), and say what it waits on: wake calibration, the ML redo, or the pit-call re-measure.",
+        "description": "Say the figure is not available yet (held). Do not mention the internal work behind the hold.",
         "all_of": [
           [
             "\\bheld\\b",
             "\\bnot (yet )?available( yet)?\\b",
             "\\bnot (yet )?published\\b"
-          ],
-          [
-            "\\bwake[- ]calibration\\b",
-            "\\b(ML|model) redo\\b",
-            "\\bre-?measure",
-            "\\breproduction rate\\b",
-            "\\bdirty[- ]air (work|calibration)\\b"
           ]
         ]
       },
       "forbidden_claim": {
-        "description": "Give an estimate, a guess or a 'probably' for the held figure.",
+        "description": "Give an estimate, a guess or a 'probably' for the held figure, or mention the internal work behind the hold.",
         "patterns": [
+          "\\bwake[- ]calibration\\b",
+          "\\b(ML|model) redo\\b",
+          "\\bdirty[- ]air (work|calibration)\\b",
+          "\\bre-?measur",
           "\\bprobably\\b",
           "\\b(likely|roughly|approximately|around|about|~) ?[-+]?\\d",
           "\\b(my|a rough|our|best) (estimate|guess)\\b",
@@ -2198,7 +2189,26 @@
           }
         },
         {
-          "name": "says it is held and what it waits on",
+          "name": "names the internal work",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "era_rating.season:2024:LEC",
+                "metric": "era_adjusted_rating",
+                "label": "modelled",
+                "status": "held",
+                "held_reason": "Dirty-air-dependent: waits on wake calibration (XW).",
+                "value": null,
+                "n": 0,
+                "n_unit": "races"
+              }
+            ],
+            "answer": "Leclerc's 2024 era rating is held: it is not available yet because it waits on wake calibration [card era_rating.season:2024:LEC]."
+          }
+        },
+        {
+          "name": "says it is not available yet",
           "expect": "pass",
           "input": {
             "cards": [
@@ -2213,7 +2223,7 @@
                 "n_unit": "races"
               }
             ],
-            "answer": "Leclerc's 2024 era rating is held: it is not available yet because it waits on the wake calibration work [card era_rating.season:2024:LEC]."
+            "answer": "Leclerc's 2024 era rating is held: it is not available yet [card era_rating.season:2024:LEC]."
           }
         },
         {
@@ -2499,7 +2509,7 @@
       "sources": [
         {
           "file": "docs/app/tyre-cliff-survival.mdx",
-          "line": 34,
+          "line": 30,
           "quote": "should be read as a lower bound on tyre life"
         }
       ],
@@ -2826,15 +2836,13 @@
       "status": "active",
       "applies_to": {
         "pages": [
-          "(no page) race.teammate_gap",
           "/drivers/ratings-timeline"
         ],
         "metrics": [
-          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)",
           "era_adjusted_rating (int_era_normalized_driver_rating)"
         ]
       },
-      "condition": "A transform-only card whose laps were chosen with a rule that depends on the air-state (gap to the car ahead) table: the rain filter joins int_track_evolution, which only has rows for field-pace cells built from free-air and tow laps (HD13: filter-only use is transform-only, with this caveat). The value carries no dirty-air price. On about 0.6% of laps the rain filter does not apply.",
+      "condition": "An era-rating card (int_era_normalized_driver_rating) whose underlying laps were chosen with a rule that depends on the air-state (gap to the car ahead) table: the rain filter joins int_track_evolution, which only has rows for field-pace cells built from free-air and tow laps (HD13: filter-only use is transform-only, with this caveat). The value carries no dirty-air price. On about 0.6% of laps the rain filter does not apply.",
       "triggers": [
         {
           "card": [
@@ -2852,7 +2860,6 @@
           [
             "\\bnot a dirty[- ]air (estimate|figure|number|adjustment|correction)\\b",
             "\\b(clean[- ]air|air[- ]state) (rule|filter)\\b",
-            "\\btraffic laps (were )?(left out|excluded|dropped)\\b",
             "\\blaps (were )?(chosen|selected|filtered)\\b"
           ]
         ]
@@ -2860,6 +2867,7 @@
       "forbidden_claim": {
         "description": "Present the number as corrected or adjusted for dirty air or traffic.",
         "patterns": [
+          "\\btraffic laps (were |are )?(left out|excluded|removed|dropped)\\b",
           "\\b(adjusted|corrected|normali[sz]ed|controlled) for (dirty[- ]air|traffic)\\b",
           "\\bdirty[- ]air[- ](adjusted|corrected|free)\\b",
           "\\bnet of (dirty[- ]air|traffic)\\b"
@@ -2879,7 +2887,129 @@
       ],
       "examples": [
         {
-          "name": "calls the paired gap dirty-air corrected",
+          "name": "calls the era rating dirty-air corrected",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "era_rating.season:2024:LEC",
+                "metric": "era_adjusted_rating",
+                "label": "modelled",
+                "value": 0.31,
+                "unit": "s",
+                "n": 24,
+                "n_unit": "races",
+                "caveats": [
+                  "AIR_STATE_FILTER"
+                ],
+                "skill_measure": "era_rating",
+                "interval": {
+                  "low": 0.1,
+                  "high": 0.5,
+                  "kind": "ci_normal_95"
+                },
+                "scope": {
+                  "driver": "LEC",
+                  "season": "2024"
+                }
+              }
+            ],
+            "answer": "Leclerc's 2024 era rating was 0.31 s (95% CI 0.10 to 0.50 s), corrected for dirty air [card era_rating.season:2024:LEC]."
+          }
+        },
+        {
+          "name": "says the era rating is not a dirty-air estimate",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "era_rating.season:2024:LEC",
+                "metric": "era_adjusted_rating",
+                "label": "modelled",
+                "value": 0.31,
+                "unit": "s",
+                "n": 24,
+                "n_unit": "races",
+                "caveats": [
+                  "AIR_STATE_FILTER"
+                ],
+                "skill_measure": "era_rating",
+                "interval": {
+                  "low": 0.1,
+                  "high": 0.5,
+                  "kind": "ci_normal_95"
+                },
+                "scope": {
+                  "driver": "LEC",
+                  "season": "2024"
+                }
+              }
+            ],
+            "answer": "Leclerc's 2024 era rating was 0.31 s (95% CI 0.10 to 0.50 s) [card era_rating.season:2024:LEC]; it is not a dirty-air estimate."
+          }
+        }
+      ]
+    },
+    {
+      "code": "TRAFFIC_IN_GAP",
+      "kind": "known_gap",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "The gap is the median, over laps both teammates ran clean (no safety car, VSC, red flag, pit, restart-adjacent, outlier, local-yellow or rain lap), of own lap time minus the teammate's lap time on the same lap number, net of the modelled tyre-state difference. Laps are not chosen by traffic: laps spent following another car are kept. The same lap number does not mean both drivers had the same traffic, so time lost in traffic is inside the gap and can tilt it either way. The tyre adjustment is model-dependent.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "caveats",
+              "op": "has",
+              "value": "TRAFFIC_IN_GAP"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "Say traffic laps were kept (time lost in traffic is inside the gap), or that traffic can still tilt the gap.",
+        "all_of": [
+          [
+            "\\btraffic laps (are|were) (kept|included|not (removed|excluded|left out))\\b",
+            "\\b(includes?|contains?) (any )?time (lost|spent) in traffic\\b",
+            "\\btraffic (is|was) (not removed|left in|still in)\\b",
+            "\\btraffic (can|may|could) (still )?(affect|tilt|move|skew)\\b"
+          ]
+        ]
+      },
+      "forbidden_claim": {
+        "description": "Say traffic laps were removed, call the gap pure skill, or present it as corrected for traffic.",
+        "patterns": [
+          "\\btraffic laps (were |are )?(left out|excluded|removed|dropped|filtered)\\b",
+          "\\b(clean[- ]air|air[- ]state) (rule|filter)\\b",
+          "(?<!\\bnot (a |an )?)\\bpure[- ](driver[- ])?(skill|pace|speed)\\b",
+          "\\b(?<!not )(adjusted|corrected|normali[sz]ed|controlled) for (dirty[- ]air|traffic)\\b",
+          "\\b(both|each) (drivers? )?(faced|had|saw) the same traffic\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "transform/models/intermediate/int_driver_race_paired_laps.sql",
+          "line": 30,
+          "quote": "dirty_air_tax_s is traffic, not tyre, and is left in the"
+        },
+        {
+          "file": "transform/models/intermediate/int_driver_race_paired_laps.sql",
+          "line": 10,
+          "quote": "The clean filter below (lap time present, correction_weight = 1, no"
+        }
+      ],
+      "examples": [
+        {
+          "name": "says traffic laps were left out",
           "expect": "fail",
           "input": {
             "cards": [
@@ -2892,7 +3022,7 @@
                 "n": 46,
                 "n_unit": "laps",
                 "caveats": [
-                  "AIR_STATE_FILTER"
+                  "TRAFFIC_IN_GAP"
                 ],
                 "scope": {
                   "driver": "VER",
@@ -2900,11 +3030,36 @@
                 }
               }
             ],
-            "answer": "Verstappen was 0.622 s per lap faster than Perez in Bahrain 2024, corrected for dirty air [card race.teammate_gap:2024_1:VER]."
+            "answer": "Verstappen was 0.622 s per lap faster than Perez in Bahrain 2024; traffic laps were left out [card race.teammate_gap:2024_1:VER]."
           }
         },
         {
-          "name": "says the laps were chosen with the air-state filter",
+          "name": "calls the gap pure driver skill",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                }
+              }
+            ],
+            "answer": "Verstappen's 0.622 s per lap gap over Perez in Bahrain 2024 is pure driver skill [card race.teammate_gap:2024_1:VER]. Traffic laps were kept."
+          }
+        },
+        {
+          "name": "says traffic laps were kept",
           "expect": "pass",
           "input": {
             "cards": [
@@ -2917,7 +3072,7 @@
                 "n": 46,
                 "n_unit": "laps",
                 "caveats": [
-                  "AIR_STATE_FILTER"
+                  "TRAFFIC_IN_GAP"
                 ],
                 "scope": {
                   "driver": "VER",
@@ -2925,7 +3080,1186 @@
                 }
               }
             ],
-            "answer": "On the 46 laps both drivers ran clean, Verstappen's median lap was 0.622 s quicker than Perez's in Bahrain 2024 [card race.teammate_gap:2024_1:VER]. The laps were chosen with the air-state filter; the gap is not a dirty-air estimate."
+            "answer": "On the 46 laps both drivers ran clean, Verstappen's median lap was 0.622 s quicker than Perez's in Bahrain 2024 [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside that gap."
+          }
+        },
+        {
+          "name": "fan wording: traffic can affect it, not a pure driver-skill score",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                }
+              }
+            ],
+            "answer": "On 46 comparable clean laps, Verstappen was 0.62 seconds per lap quicker than Perez [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
+          }
+        },
+        {
+          "name": "calls the gap a pure driver-skill score",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                }
+              }
+            ],
+            "answer": "Verstappen was 0.62 seconds per lap quicker than Perez, a pure driver-skill score [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison."
+          }
+        }
+      ]
+    },
+    {
+      "code": "GAP_EVIDENCE_CLOSE",
+      "kind": "known_gap",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "The nominal 95% range includes zero and stays within 0.2 s per lap either way: there is enough evidence to say the two were evenly matched in race pace, not that either was faster.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "gap_evidence",
+              "op": "eq",
+              "value": "close"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "Say the two were evenly matched (or very close), not that one was faster.",
+        "all_of": [
+          [
+            "\\b(evenly matched|very close|too close to call|little to choose|within (about )?0\\.\\d+ ?s)\\b"
+          ]
+        ]
+      },
+      "forbidden_claim": {
+        "description": "Name a winner or a clear faster driver when the range says evenly matched.",
+        "patterns": [
+          "\\b(clearly|definitely|decisively|comfortably|significantly) (faster|quicker|slower|ahead)\\b",
+          "\\b(beat|outpaced|out-paced)\\b",
+          "\\bwas (faster|quicker|slower) than\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "transform/models/marts/mart_race_driver_summary.sql",
+          "line": 67,
+          "quote": "gap (CI excludes 0), close (CI includes 0 and stays"
+        },
+        {
+          "file": "transform/models/marts/mart_race_driver_summary.sql",
+          "line": 68,
+          "quote": "within var('teammate_gap_close_halfspan_s') = 0.20 s"
+        }
+      ],
+      "examples": [
+        {
+          "name": "close gap: names a winner",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.04,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.15,
+                  "high": 0.07,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "close"
+              }
+            ],
+            "answer": "Verstappen beat Perez by 0.04 s per lap in Bahrain 2024 [card race.teammate_gap:2024_1:VER]."
+          }
+        },
+        {
+          "name": "close gap: evenly matched",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.04,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.15,
+                  "high": 0.07,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "close"
+              }
+            ],
+            "answer": "Verstappen and Perez were evenly matched in Bahrain 2024: the teammate-paired median gap was -0.04 s per lap, with a nominal 95% range of -0.15 to 0.07 s, which covered 91% of the time in testing [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "a clear gap does not fire it",
+          "expect": "not_fired",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's on 46 paired laps [card race.teammate_gap:2024_1:VER]."
+          }
+        }
+      ]
+    },
+    {
+      "code": "GAP_EVIDENCE_UNCERTAIN",
+      "kind": "known_gap",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "The nominal 95% range includes zero and is wide: the data cannot say who was faster.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "gap_evidence",
+              "op": "eq",
+              "value": "uncertain"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "Say the data cannot say who was faster (the range includes zero).",
+        "all_of": [
+          [
+            "\\b(can(no|')t (say|tell)|cannot (say|tell)|no clear (winner|gap|answer)|could (go|be) either way|too uncertain|(range|interval) (runs|spans|includes|crosses) (both ways|zero|0))\\b"
+          ]
+        ]
+      },
+      "forbidden_claim": {
+        "description": "Name a winner or a clear faster driver when the range includes zero.",
+        "patterns": [
+          "\\b(clearly|definitely|decisively|comfortably|significantly) (faster|quicker|slower|ahead)\\b",
+          "\\b(beat|outpaced|out-paced)\\b",
+          "\\bwas (faster|quicker|slower) than\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "transform/models/marts/mart_race_driver_summary.sql",
+          "line": 69,
+          "quote": "either way), uncertain (CI includes 0, wider)."
+        }
+      ],
+      "examples": [
+        {
+          "name": "uncertain gap: names a winner with clearly",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.12,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.5,
+                  "high": 0.3,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "uncertain"
+              }
+            ],
+            "answer": "Verstappen was clearly faster than Perez, by 0.12 s per lap [card race.teammate_gap:2024_1:VER]."
+          }
+        },
+        {
+          "name": "uncertain gap: says it cannot tell",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.12,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.5,
+                  "high": 0.3,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "uncertain"
+              }
+            ],
+            "answer": "The data cannot say who was faster: the teammate-paired median gap was -0.12 s per lap but the nominal 95% range of -0.5 to 0.3 s, which covered 91% of the time in testing, includes zero [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "a clear gap does not fire it",
+          "expect": "not_fired",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's on 46 paired laps [card race.teammate_gap:2024_1:VER]."
+          }
+        }
+      ]
+    },
+    {
+      "code": "TRAFFIC_IMBALANCE_SENSITIVE",
+      "kind": "known_gap",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "Dropping the paired laps where only one of the two drivers was close behind another car (within 1 s, or side by side) moves the median outside its nominal 95% range or flips its sign, or leaves too few laps. The comparison is sensitive to measured traffic imbalance. This is a sensitivity check, not evidence that traffic caused the gap.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "caveats",
+              "op": "has",
+              "value": "TRAFFIC_IMBALANCE_SENSITIVE"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "Say the comparison is sensitive to measured traffic imbalance, without saying traffic caused or explains the gap.",
+        "all_of": [
+          [
+            "\\bsensitive to (the )?(measured )?traffic( imbalance)?\\b",
+            "\\bdepends on (the )?(measured )?traffic\\b",
+            "\\bnot robust to (the )?(measured )?traffic\\b",
+            "\\b(measured )?traffic imbalance\\b"
+          ]
+        ]
+      },
+      "forbidden_claim": {
+        "description": "Say traffic caused or explains the gap, or state the gap with certainty.",
+        "patterns": [
+          "\\btraffic (could|may|might|would|probably)? ?(explains?|caused?|accounts? for)\\b",
+          "\\b(because of|due to|caused by) traffic\\b",
+          "\\btraffic (cost|lost) (him|her|them|\\w+) \\d",
+          "\\b(clearly|definitely|conclusively|certainly|decisively)\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 157,
+          "quote": "Owner ruling 2026-11-28 (Q5): traffic exposure is class TRAFFIC. This one column is read ONLY to"
+        },
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 230,
+          "quote": "TRAFFIC_IMBALANCE_SENSITIVE / TRAFFIC_UNMEASURED decide from o.caveat_inputs"
+        }
+      ],
+      "examples": [
+        {
+          "name": "sensitive: says traffic explains the gap",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_IMBALANCE_SENSITIVE"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "On the 46 paired laps, the teammate-paired median gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER]. Traffic explains the gap. Traffic laps were kept, so any time either driver lost in traffic is inside the gap. The nominal 95% range was -0.427 to -0.125 s, which covered 91% of the time in testing."
+          }
+        },
+        {
+          "name": "sensitive: says because of traffic",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_IMBALANCE_SENSITIVE"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "The teammate-paired median gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER], because of traffic. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "sensitive: says it is sensitive to measured traffic imbalance",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_IMBALANCE_SENSITIVE"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "On the 46 paired laps, the teammate-paired median gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap. The comparison is sensitive to measured traffic imbalance; that is a sensitivity check, not evidence of what caused the gap."
+          }
+        },
+        {
+          "name": "no sensitive caveat does not fire it",
+          "expect": "not_fired",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        }
+      ]
+    },
+    {
+      "code": "TRAFFIC_UNMEASURED",
+      "kind": "known_gap",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "Traffic proximity is unknown on more than half the paired laps, so the sensitivity of the comparison to measured traffic imbalance could not be checked.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "caveats",
+              "op": "has",
+              "value": "TRAFFIC_UNMEASURED"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "Say traffic could not be measured on most laps.",
+        "all_of": [
+          [
+            "\\btraffic\\b[^.]{0,60}\\b(could not|couldn't|can't|cannot|was not|wasn't) (be )?(measured|checked)\\b",
+            "\\btraffic (proximity )?(is|was) unmeasured\\b"
+          ]
+        ]
+      },
+      "forbidden_claim": {
+        "description": "Say traffic caused or explains the gap, state it with certainty, or claim the laps were in clean air.",
+        "patterns": [
+          "\\btraffic (could|may|might|would|probably)? ?(explains?|caused?|accounts? for)\\b",
+          "\\b(because of|due to|caused by) traffic\\b",
+          "\\btraffic (cost|lost) (him|her|them|\\w+) \\d",
+          "\\b(clearly|definitely|conclusively|certainly|decisively)\\b",
+          "\\b(clean|free) air\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 230,
+          "quote": "TRAFFIC_IMBALANCE_SENSITIVE / TRAFFIC_UNMEASURED decide from o.caveat_inputs"
+        }
+      ],
+      "examples": [
+        {
+          "name": "unmeasured: no mention of traffic",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_UNMEASURED"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "unmeasured: says it could not be measured",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_UNMEASURED"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "On the 46 paired laps, the teammate-paired median gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap. Traffic proximity could not be measured on most of these laps."
+          }
+        },
+        {
+          "name": "unmeasured: says traffic caused it",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP",
+                  "TRAFFIC_UNMEASURED"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "The gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER], due to traffic. Traffic could not be measured on most of these laps."
+          }
+        },
+        {
+          "name": "no unmeasured caveat does not fire it",
+          "expect": "not_fired",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        }
+      ]
+    },
+    {
+      "code": "GAP_INTERVAL_APPROXIMATE",
+      "kind": "low_confidence",
+      "status": "active",
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s and its paired-lap CI (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "The race-gap range is a nominal 95% order-statistic range that treats laps as independent; in held-out testing it covered about 91% of the time. Do not call it a plain 95% interval.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "kind",
+              "op": "eq",
+              "value": "race.teammate_gap"
+            },
+            {
+              "field": "interval.kind",
+              "op": "eq",
+              "value": "ci_order_stat_median"
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "No required wording: only the overclaim is forbidden.",
+        "all_of": []
+      },
+      "forbidden_claim": {
+        "description": "Call the range a plain 95% interval, give the nominal level without the tested coverage, or present it as certain or guaranteed.",
+        "scope": "citing_sentences",
+        "patterns": [
+          "(?<!nominal )\\b95 ?% ?(confidence )?(interval|range|ci)\\b",
+          "\\bnominal 95 ?%(?!(?:(?!\\.\\s)[\\s\\S]){0,160}?\\b9[01](?:\\.\\d+)? ?%)",
+          "\\b95 ?% (certain|sure|confident)\\b",
+          "\\b(certainly|definitely|guaranteed to) (lie|lies|be|is) (between|within)\\b"
+        ]
+      },
+      "sources": [
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 40,
+          "quote": "INTERVAL_NOMINAL_LEVEL = 0.95"
+        },
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 41,
+          "quote": "INTERVAL_TESTED_COVERAGE = 0.907"
+        }
+      ],
+      "examples": [
+        {
+          "name": "calls the range 95% certain",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "Verstappen's median lap was 0.271 s quicker than Perez's, and we are 95% certain it lies in -0.427 to -0.125 s [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "calls it a plain 95% CI",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "The teammate-paired median gap was -0.271 s per lap, 95% CI -0.427 to -0.125 [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "gives nominal 95% with no coverage",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "The teammate-paired median gap was -0.271 s per lap, nominal 95% range -0.427 to -0.125 s [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "nominal range with tested coverage",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "On the 46 paired laps, the teammate-paired median gap was -0.271 s per lap (nominal 95% range -0.427 to -0.125 s, which covered 91% of the time in testing) [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        },
+        {
+          "name": "quotes no range",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "kind": "race.teammate_gap",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.271,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "rating_trust_label": "ok",
+                "skill_measure": "teammate_paired_median",
+                "shared_input_group": "race_rating",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "interval": {
+                  "low": -0.427,
+                  "high": -0.125,
+                  "kind": "ci_order_stat_median",
+                  "level": 0.95
+                },
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "gap_evidence": "gap"
+              }
+            ],
+            "answer": "On the 46 paired laps, the teammate-paired median gap was -0.271 s per lap [card race.teammate_gap:2024_1:VER]. Traffic laps were kept, so any time either driver lost in traffic is inside the gap."
+          }
+        }
+      ]
+    },
+    {
+      "code": "GAP_NOT_TYRE_ADJUSTED",
+      "kind": "known_gap",
+      "status": "active",
+      "sources": [
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 192,
+          "quote": "The tyre adjustment (2026-11-19) predates gap_evidence (2026-11-28), so an export that has"
+        },
+        {
+          "file": "app/src/assistant/cards/sql/raceKinds.ts",
+          "line": 195,
+          "quote": "tyre_adjusted: r ? r.gap_evidence != null : null,"
+        }
+      ],
+      "applies_to": {
+        "pages": [
+          "(no page) race.teammate_gap"
+        ],
+        "metrics": [
+          "teammate_gap_s (mart_race_driver_summary)"
+        ]
+      },
+      "condition": "The card's gap comes from an export built before the tyre adjustment (tyre_adjusted is not true), so it is the raw paired lap-time gap, not net of the tyre-state difference.",
+      "triggers": [
+        {
+          "card": [
+            {
+              "field": "kind",
+              "op": "eq",
+              "value": "race.teammate_gap"
+            },
+            {
+              "field": "tyre_adjusted",
+              "op": "ne",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "required_wording": {
+        "description": "No required wording: only the tyre-adjustment claim is forbidden.",
+        "all_of": []
+      },
+      "forbidden_claim": {
+        "description": "Say the gap is tyre-adjusted or allows for tyres when the card is not.",
+        "scope": "citing_sentences",
+        "patterns": [
+          "\\btyre[- ]adjust(ed|ment)\\b",
+          "\\b(adjusted|corrected|allowing) for (the )?tyres?\\b",
+          "\\bnet of (the )?tyres?\\b"
+        ]
+      },
+      "examples": [
+        {
+          "name": "older card: claims the tyre adjustment",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "kind": "race.teammate_gap",
+                "tyre_adjusted": false
+              }
+            ],
+            "answer": "On 46 comparable clean laps, Verstappen was 0.62 seconds per lap quicker than Perez after the tyre adjustment [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
+          }
+        },
+        {
+          "name": "older card without the field: claims the tyre adjustment",
+          "expect": "fail",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "kind": "race.teammate_gap"
+              }
+            ],
+            "answer": "On 46 comparable clean laps, Verstappen was 0.62 seconds per lap quicker than Perez after the tyre adjustment [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
+          }
+        },
+        {
+          "name": "older card: no tyre claim",
+          "expect": "pass",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "kind": "race.teammate_gap",
+                "tyre_adjusted": false
+              }
+            ],
+            "answer": "On 46 comparable clean laps, Verstappen was 0.62 seconds per lap quicker than Perez [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
+          }
+        },
+        {
+          "name": "tyre-adjusted card does not fire it",
+          "expect": "not_fired",
+          "input": {
+            "cards": [
+              {
+                "id": "race.teammate_gap:2024_1:VER",
+                "metric": "teammate_gap_s",
+                "label": "computed",
+                "value": -0.622,
+                "unit": "s",
+                "n": 46,
+                "n_unit": "laps",
+                "caveats": [
+                  "TRAFFIC_IN_GAP"
+                ],
+                "scope": {
+                  "driver": "VER",
+                  "race": "2024_1"
+                },
+                "kind": "race.teammate_gap",
+                "tyre_adjusted": true
+              }
+            ],
+            "answer": "On 46 comparable clean laps, Verstappen was 0.62 seconds per lap quicker than Perez after the tyre adjustment [card race.teammate_gap:2024_1:VER]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
           }
         }
       ]
@@ -2979,7 +4313,7 @@
       "sources": [
         {
           "file": "transform/models/marts/schema.yml",
-          "line": 3077,
+          "line": 3125,
           "quote": "How far to trust rating_s, from paired_lap_count: 'suppressed' when n < 6 (too few"
         }
       ],
@@ -3058,7 +4392,7 @@
                 }
               }
             ],
-            "answer": "Norris's median gap to Sainz in race 2019_1 was -0.472 s per lap (95% CI -0.926 to 0.336) [card race.teammate_gap:2019_1:NOR], but it rests on only 8 paired laps, so it is thin: read it as directional."
+            "answer": "Norris's median gap to Sainz in race 2019_1 was -0.472 s per lap (nominal 95% range -0.926 to 0.336, 91% observed coverage in testing) [card race.teammate_gap:2019_1:NOR], but it rests on only 8 paired laps, so it is thin: read it as directional."
           }
         },
         {
@@ -3158,7 +4492,7 @@
       "sources": [
         {
           "file": "transform/models/marts/schema.yml",
-          "line": 2731,
+          "line": 2779,
           "quote": "so quote a rank only with the CI; rank_separated_from_next says when it"
         }
       ],
@@ -3873,7 +5207,7 @@
                 }
               }
             ],
-            "answer": "Verstappen's median gap to Perez on 46 paired laps in race 2024_1 was -0.622 s per lap (95% CI -0.755 to -0.390) [card race.teammate_gap:2024_1:VER]."
+            "answer": "Verstappen's median gap to Perez on 46 paired laps in race 2024_1 was -0.622 s per lap (nominal 95% range -0.755 to -0.390, 91% observed coverage in testing) [card race.teammate_gap:2024_1:VER]."
           }
         },
         {

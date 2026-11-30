@@ -21,7 +21,7 @@ export interface SeasonEntry {
   driver: string
   team: string | null
   meanRawDelta: number
-  meanAdjustedDelta: number
+  meanAdjustedDelta: number | null
   sdAdjustedDelta: number | null
   nRaces: number
   totalLaps: number
@@ -87,7 +87,7 @@ export function toSeasonCsvRows(entries: SeasonEntry[]): Record<string, unknown>
     driver: e.driver,
     team: e.team ?? '',
     mean_raw_delta: e.meanRawDelta.toFixed(2),
-    mean_adjusted_delta: e.meanAdjustedDelta.toFixed(2),
+    mean_adjusted_delta: e.meanAdjustedDelta?.toFixed(2) ?? '',
     sd_adjusted_delta: e.sdAdjustedDelta?.toFixed(2) ?? '',
     n_races: e.nRaces,
     total_laps: e.totalLaps,

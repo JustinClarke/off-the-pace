@@ -6,6 +6,12 @@ import { demoCards, okQuery, testDeps, tools } from './testKit'
 import { clearResults } from '../queryBuilder/store'
 import { clearCharts, getChart } from '../charts/chartStore'
 import type { ToolCall } from './types'
+import { listValuesFromRows, type EntityRow } from '../listValues'
+import entities from '../entities/__fixtures__/assistant_entities.json'
+import { createCardStore } from './cardStore'
+import type { Card } from '../cards/card.types'
+
+const entityRows = entities as unknown as EntityRow[]
 
 const call = (name: string, args: unknown): ToolCall => ({ id: 'c1', name, arguments: args })
 
@@ -147,12 +153,12 @@ describe('get_fact_cards', () => {
     const d = createDispatcher(testDeps({ kinds: [{ kind: 'pit_strategy.verdict', held_reason: 'held until the reproduction rate is re-measured' }] }))
     const r = await d.dispatch(call('get_fact_cards', { kinds: ['pit_strategy.verdict'], scopes: [{ race_id: '2023_6', driver_id: 'VER' }] }))
     expect(r).toMatchObject({ status: 'error', reason: 'held' })
-    expect(r.held).toEqual([{ kind: 'pit_strategy.verdict', held_reason: expect.stringContaining('re-measured') }])
+    expect(r.held).toEqual([{ kind: 'pit_strategy.verdict', held_reason: 'Pit-call results are not available yet.' }])
   })
 
-  it('no card for a live kind is no_data', async () => {
-    const d = createDispatcher(testDeps())
-    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.result'], scopes: [{ race_id: '1999_1', driver_id: 'XXX' }] }))
+  it('no card for a live kind is no_data (ids the data knows, nothing built for them)', async () => {
+    const d = createDispatcher(testDeps({ listValues: async (i) => listValuesFromRows(entityRows, i) }))
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.result'], scopes: [{ race_id: '2023_20', driver_id: 'VER' }] }))
     expect(r).toMatchObject({ status: 'no_data' })
   })
 
@@ -260,4 +266,127 @@ describe('code path: no module under core/ runs raw SQL', () => {
       expect(src).not.toMatch(/\bnew Function\(|\beval\(/)
     })
   }
+})
+
+
+describe('get_fact_cards: ids given as names', () => {
+  const winnerOf = (race: string, driver: string): Card => {
+    const base = demoCards.find((c) => c.kind === 'race.result')!
+    return { ...base, id: `race.winner:${race}`, kind: 'race.winner', metric: 'race_winner', value: driver, unit: null, display: null, scope: { ...base.scope, season: Number(race.slice(0, 4)), race_id: race, driver_id: driver } } as Card
+  }
+  const sp = winnerOf('2023_20', 'VER')
+  const deps = (listValues = vi.fn(async (i) => listValuesFromRows(entityRows, i))) =>
+    testDeps({ cards: createCardStore([...demoCards, sp]), listValues })
+
+  it.each(['2023_Sao_Paulo', '2023 São Paulo', 'sao_paulo_2023', '2023 Sao Paulo Grand Prix', 'São Paulo GP 2023'])('resolves race_id %s to 2023_20 and says so', async (name) => {
+    const d = createDispatcher(deps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: name }] }))
+    expect(r.status).toBe('ok')
+    expect((r.cards as { id: string; v: string }[]).map((c) => [c.id, c.v])).toEqual([['race.winner:2023_20', 'VER']])
+    expect(r.resolved).toEqual({ [`race_id ${name}`]: expect.stringContaining('2023_20') })
+    expect(String(r.note)).toContain('2023_20')
+    expect(d.session.cards.has('race.winner:2023_20')).toBe(true)
+  })
+
+  it('a name with no year is refused, not guessed: the model must pick a season', async () => {
+    const d = createDispatcher(deps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: 'Sao Paulo' }] }))
+    expect(r).toMatchObject({ status: 'error', reason: 'unknown race_id', value: 'Sao Paulo' })
+    expect(r.hint).toContain("list_values domain race, e.g. {domain:'race', query:'Sao Paulo'")
+    expect((r.candidates as string[]).length).toBeGreaterThan(1)
+    expect((r.candidates as string[]).length).toBeLessThanOrEqual(3)
+  })
+
+  it('an unmatched or ambiguous name is the unknown race_id error with the exact hint and up to 3 candidates', async () => {
+    const d = createDispatcher(deps())
+    const none = await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: '2023_Atlantis' }] }))
+    expect(none).toMatchObject({ status: 'error', reason: 'unknown race_id', hint: "look it up with list_values domain race, e.g. {domain:'race', query:'Atlantis', season:2023}", candidates: [] })
+    const many = await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: '2023 United States' }] }))
+    expect(many).toMatchObject({ status: 'error', reason: 'unknown race_id' })
+    expect((many.candidates as string[]).length).toBeLessThanOrEqual(3)
+  })
+
+  it('a well-formed id the data does not know (2023_99) is the same error, not a silent no_data', async () => {
+    const d = createDispatcher(deps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: '2023_99' }] }))
+    expect(r).toMatchObject({ status: 'error', reason: 'unknown race_id', value: '2023_99' })
+  })
+
+  it('a known id is looked up only when the result is empty (no extra list_values on the happy path)', async () => {
+    const lv = vi.fn(async (i) => listValuesFromRows(entityRows, i))
+    const d = createDispatcher(deps(lv))
+    await d.dispatch(call('get_fact_cards', { kinds: ['race.winner'], scopes: [{ race_id: '2023_20' }] }))
+    expect(lv).not.toHaveBeenCalled()
+  })
+
+  it('driver_id given as a name or in lower case resolves to the code', async () => {
+    const d = createDispatcher(deps())
+    for (const name of ['Verstappen', 'Max Verstappen', 'ver']) {
+      const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.result'], scopes: [{ race_id: '2024_1', driver_id: name }] }))
+      expect(r.status, name).toBe('ok')
+      expect((r.cards as { id: string }[])[0].id).toBe('race.result:2024_1:VER')
+      expect(r.resolved).toEqual({ [`driver_id ${name}`]: expect.stringContaining('VER') })
+    }
+  })
+
+  it('an unknown driver is refused with a driver lookup hint', async () => {
+    const d = createDispatcher(deps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['race.result'], scopes: [{ race_id: '2024_1', driver_id: 'XXX' }] }))
+    expect(r).toMatchObject({ status: 'error', reason: 'unknown driver_id' })
+    expect(r.hint).toContain("list_values domain driver, e.g. {domain:'driver'")
+  })
+
+  it('resolution also covers the bundle path', async () => {
+    const d = createDispatcher(deps())
+    const r = await d.dispatch(call('get_fact_cards', { bundle: 'teammate_race', scopes: [{ race_id: '2024_1', driver_id: 'Verstappen' }] }))
+    expect(r.status).toBe('ok')
+    expect(r.resolved).toBeDefined()
+  })
+})
+
+describe('held pit-call cards and the 10-card cap', () => {
+  const VERDICT = 'pit_strategy.verdict'
+  const ids = (r: Record<string, unknown>) => ((r.cards as { id: string }[] | undefined) ?? []).map((c) => c.id)
+
+  it('a race-only request for a held verdict returns no driver’s cards, only the plain reason and how to ask', async () => {
+    const d = createDispatcher(testDeps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: [VERDICT], scopes: [{ race_id: '2024_1' }] }))
+    expect(r).toMatchObject({ status: 'error', reason: 'held', held: [{ kind: VERDICT, held_reason: 'Pit-call results are not available yet.' }] })
+    expect(r.note).toContain("bundle:'stint_describe'")
+    expect(JSON.stringify(r)).not.toMatch(/:PER|:VER|AX-18|33\.9/)
+    expect(d.session.cards.size).toBe(0)
+    expect([...d.session.heldOnly.keys()]).toEqual([VERDICT]) // the checker still sees the held kind
+  })
+
+  it('with a driver, it brings that driver’s stops and the cautions first, and one verdict card instead of one per stint', async () => {
+    const d = createDispatcher(testDeps())
+    const r = await d.dispatch(call('get_fact_cards', { kinds: [VERDICT], scopes: [{ race_id: '2024_1', driver_id: 'VER' }] }))
+    expect(r.status).toBe('ok')
+    expect(ids(r)).toEqual(['driver_race.pit_stops:2024_1:VER', 'race.cautions:2024_1', 'pit_strategy.verdict:2024_1:VER:1'])
+    expect(JSON.stringify(r)).not.toMatch(/AX-18|33\.9/)
+  })
+
+  it('the stint_describe bundle without a driver says to name one', async () => {
+    const d = createDispatcher(testDeps())
+    const r = await d.dispatch(call('get_fact_cards', { bundle: 'stint_describe', scopes: [{ race_id: '2024_1' }] }))
+    expect(r.note).toContain('No driver_id in the scope')
+    expect(ids(r).filter((id) => id.startsWith('pit_strategy.'))).toEqual([])
+  })
+
+  it('the stint_describe bundle with a driver returns the stops, and held links carry no ticket or figure', async () => {
+    const d = createDispatcher(testDeps())
+    const r = await d.dispatch(call('get_fact_cards', { bundle: 'stint_describe', scopes: [{ race_id: '2024_1', driver_id: 'VER' }] }))
+    expect(ids(r)).toContain('driver_race.pit_stops:2024_1:VER')
+    expect(JSON.stringify(r)).not.toMatch(/AX-18|CO-\d|33\.9/)
+  })
+
+  it('live driver cards cut by the cap are said to be cut', async () => {
+    const drivers = Array.from({ length: 12 }, (_, i) => `D${String.fromCharCode(65 + i)}X`)
+    const base = demoCards.find((c) => c.id === 'driver_race.pit_stops:2024_1:VER')!
+    const many = drivers.map((driver_id) => ({ ...base, id: `driver_race.pit_stops:2024_1:${driver_id}`, scope: { ...base.scope, driver_id } }))
+    const d = createDispatcher(testDeps({ cards: createCardStore(many) }))
+    const r = await d.dispatch(call('get_fact_cards', { kinds: ['driver_race.pit_stops'], scopes: [{ race_id: '2024_1' }] }))
+    expect(r.cards_dropped).toBe(2)
+    expect(r.note).toContain('add driver_id')
+  })
 })

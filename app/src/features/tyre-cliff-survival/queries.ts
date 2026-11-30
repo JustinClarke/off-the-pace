@@ -39,8 +39,11 @@ export interface StintSummaryRow {
   stint_id: string
   driver_id: string
   stint_length: number
-  cliffed: boolean
-  degradation_s: number
+  /** NULL when the flag is missing on every lap (no recorded tyre age): unknown, not "did not cliff" */
+  cliffed: boolean | null
+  /** First counted lap in the stint past the expected cliff; NULL unless cliffed */
+  cliff_lap: number | null
+  degradation_s: number | null
 }
 
 interface SeasonParams {
@@ -131,25 +134,16 @@ export const queryRaceCompounds = registerQuery<SeasonParams, RaceCompoundRow[]>
   }
 )
 
-/**
- * Loads per-stint summary for KM curve construction and the degradation scatter overlay.
- * Each row is one stint: length, whether a cliff was detected, and cumulative degradation at end.
- */
-export const queryStintSummaries = registerQuery<StintParams, StintSummaryRow[]>(
-  'tyre-cliff-survival.stints',
-  async ({ race_id, compound, season }) => {
-    const manifest = await loadManifest()
-    const path = getTablePath(manifest, 'fct_cliff_prediction_features', season)
-    await registerParquet(`fct_cliff_prediction_features_${season}`, path)
-
-    return rawQuery<StintSummaryRow>(`
+/** One row per stint: length, whether and when it passed the expected cliff, and cumulative degradation at its end. */
+export const stintSummariesSql = (table: string) => `
       SELECT
         stint_id,
-        MAX(driver_id)                              AS driver_id,
-        MAX(lap_in_stint)                           AS stint_length,
-        BOOL_OR(cliff_onset_passed)                 AS cliffed,
-        COALESCE(SUM(expected_degradation_rate_s_per_lap), 0) AS degradation_s
-      FROM fct_cliff_prediction_features_${season}
+        MAX(driver_id)                                          AS driver_id,
+        MAX(lap_in_stint)                                       AS stint_length,
+        BOOL_OR(cliff_onset_passed)                             AS cliffed,
+        MIN(lap_in_stint) FILTER (WHERE cliff_onset_passed)     AS cliff_lap,
+        SUM(expected_degradation_rate_s_per_lap)                AS degradation_s
+      FROM ${table}
       WHERE race_id = ?
         AND compound = ?
         AND race_year = ?
@@ -157,6 +151,16 @@ export const queryStintSummaries = registerQuery<StintParams, StintSummaryRow[]>
         AND is_rain_lap = false
       GROUP BY stint_id
       ORDER BY stint_id
-    `, [race_id, compound, season])
+    `
+
+/** Loads per-stint summaries for KM curve construction and the degradation scatter overlay. */
+export const queryStintSummaries = registerQuery<StintParams, StintSummaryRow[]>(
+  'tyre-cliff-survival.stints',
+  async ({ race_id, compound, season }) => {
+    const manifest = await loadManifest()
+    const path = getTablePath(manifest, 'fct_cliff_prediction_features', season)
+    await registerParquet(`fct_cliff_prediction_features_${season}`, path)
+
+    return rawQuery<StintSummaryRow>(stintSummariesSql(`fct_cliff_prediction_features_${season}`), [race_id, compound, season])
   }
 )

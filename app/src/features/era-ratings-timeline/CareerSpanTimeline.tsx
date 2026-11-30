@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DriverSeries, SpanCohort } from './transform'
 import { ERA_BOUNDARY } from './transform'
+import { FAVOURITE_COLOR } from '../../ui/favourite'
 
 export const COHORT_STYLE: Record<SpanCohort, { color: string; label: string; hint: string }> = {
   bridge:      { color: '#34d399', label: 'Bridge',    hint: 'raced 8+ races on each side of 2022' },
@@ -26,6 +27,8 @@ interface Props {
   colorOf: (driverId: string) => string
   hovered: string | null
   onHover: (driverId: string | null) => void
+  /** True for the "your driver" lane */
+  isFavourite?: (driverId: string) => boolean
 }
 
 function laneHeight(count: number) {
@@ -33,7 +36,7 @@ function laneHeight(count: number) {
 }
 
 function Lane({
-  d, i, xFor, selectedSet, hovered, colorOf, onToggle, onHover,
+  d, i, xFor, selectedSet, hovered, colorOf, onToggle, onHover, fav,
 }: {
   d: DriverSeries
   i: number
@@ -43,6 +46,7 @@ function Lane({
   colorOf: (id: string) => string
   onToggle: (id: string) => void
   onHover: (id: string | null) => void
+  fav: boolean
 }) {
   const y = i * (LANE_H + LANE_GAP)
   const cy = y + LANE_H / 2
@@ -66,9 +70,11 @@ function Lane({
         x={0} y={y - LANE_GAP / 2}
         width={VBW} height={LANE_H + LANE_GAP}
         rx={4}
-        fill={isHover ? 'rgba(255,255,255,0.06)' : isSel ? 'rgba(255,255,255,0.025)' : 'transparent'}
+        fill={isHover ? 'rgba(255,255,255,0.06)' : fav ? FAVOURITE_COLOR : isSel ? 'rgba(255,255,255,0.025)' : 'transparent'}
+        fillOpacity={fav && !isHover ? 0.14 : 1}
         style={{ transition: 'fill 120ms' }}
       />
+      {fav && <rect x={0} y={y - LANE_GAP / 2} width={3} height={LANE_H + LANE_GAP} fill={FAVOURITE_COLOR} data-favourite="true" />}
       <rect
         x={0} y={cy - 6}
         width={3} height={12} rx={1.5}
@@ -79,9 +85,9 @@ function Lane({
         x={LABEL_W - 8} y={cy + 3}
         textAnchor="end"
         style={{ fontSize: 11, fontWeight: isSel || isHover ? 700 : 500, opacity, fontFamily: 'ui-monospace, monospace' }}
-        fill={isSel ? markColor : isHover ? 'rgb(var(--color-text))' : 'rgb(var(--color-text-muted))'}
+        fill={fav ? FAVOURITE_COLOR : isSel ? markColor : isHover ? 'rgb(var(--color-text))' : 'rgb(var(--color-text-muted))'}
       >
-        {d.driver_id}
+        {fav ? '★ ' : ''}{d.driver_id}
       </text>
       <rect x={x1} y={cy - 3} width={barW} height={6} rx={3} fill={markColor} opacity={opacity} />
       {d.activeSeasons.map(s => (
@@ -100,7 +106,7 @@ function Lane({
 }
 
 export default function CareerSpanTimeline({
-  series, seasonRange, selected, onToggle, colorOf, hovered, onHover,
+  series, seasonRange, selected, onToggle, colorOf, hovered, onHover, isFavourite,
 }: Props) {
   const [expanded, setExpanded] = useState(false)
 
@@ -183,7 +189,7 @@ export default function CareerSpanTimeline({
         >
           <GridLines height={selH} />
           {lanes.sel.map((d, i) => (
-            <Lane key={d.driver_id} d={d} i={i} xFor={xFor} selectedSet={selectedSet} hovered={hovered} colorOf={colorOf} onToggle={onToggle} onHover={onHover} />
+            <Lane key={d.driver_id} d={d} i={i} xFor={xFor} selectedSet={selectedSet} hovered={hovered} colorOf={colorOf} onToggle={onToggle} onHover={onHover} fav={!!isFavourite?.(d.driver_id)} />
           ))}
         </svg>
       )}
@@ -220,7 +226,7 @@ export default function CareerSpanTimeline({
             >
               <GridLines height={restH} />
               {lanes.rest.map((d, i) => (
-                <Lane key={d.driver_id} d={d} i={i} xFor={xFor} selectedSet={selectedSet} hovered={hovered} colorOf={colorOf} onToggle={onToggle} onHover={onHover} />
+                <Lane key={d.driver_id} d={d} i={i} xFor={xFor} selectedSet={selectedSet} hovered={hovered} colorOf={colorOf} onToggle={onToggle} onHover={onHover} fav={!!isFavourite?.(d.driver_id)} />
               ))}
             </svg>
           </div>

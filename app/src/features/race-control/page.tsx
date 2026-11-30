@@ -1,5 +1,5 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import CautionTimeline from './CautionTimeline'
@@ -16,7 +16,12 @@ import {
   ownDataWeightPhrase,
 } from './transform'
 import './queries'
+import { TryChips } from '../shared/tryChips'
+import { latestOption, pickChips } from '../shared/tryOptions'
 import type { CautionLapRow, HazardRow, PooledRateRow } from './queries'
+import { useIsFan } from '../../ui/fan'
+import RaceControlFanView from './FanView'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 
@@ -44,18 +49,14 @@ export default function RaceControlPage() {
   const prov = useProvenance()
   const { season } = useFilters()
   const [searchParams, setSearchParams] = useSearchParams()
-  const raceId = searchParams.get('race_id') ?? ''
+  const urlRaceId = searchParams.get('race_id') ?? ''
 
-  // Clear 'race_id' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race_id'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams, 'race_id')
 
   const { raceOptions, isLoading: optsLoading } = useRaceOptions(season)
+  // An explicit ?race_id wins; otherwise open on the season's most recent race (not written to the URL).
+  const raceId = urlRaceId || latestOption(raceOptions)
+  const chips = useMemo(() => pickChips(raceOptions, 3, String(season)), [raceOptions, season])
   const ready = Boolean(raceId)
 
   const { data: lapRows, isLoading, error } = useQuery<CautionLapRow[]>(
@@ -75,6 +76,7 @@ export default function RaceControlPage() {
   const hazard = useMemo(() => hazardContext(hazardRows ?? []), [hazardRows])
 
   const raceLabel = raceOptions.find(o => o.value === raceId)?.label ?? raceId
+  const fan = useIsFan()
 
   return (
     <FeaturePage
@@ -102,10 +104,23 @@ export default function RaceControlPage() {
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={result ? toCsvRows(raceId, result) : undefined}
       csvFilename={`race-control-${raceId || season}.csv`}
-      isLoading={isLoading && ready}
+      isLoading={(isLoading && ready) || (fan && optsLoading)}
       error={error}
       isEmpty={ready && lapRows !== undefined && lapRows.length === 0}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>The strip is one race, lap 1 on the left and the chequered flag on the right. Green is normal racing; coloured blocks are laps where cars had to slow down for a safety car, a virtual safety car or a red flag.</p>
+          <p>A caution resets a race. It closes up gaps built over many laps, makes a pit stop far cheaper and can hand the lead to whoever had not stopped yet, so it helps tell a clever strategy call from a lucky one.</p>
+          <p>Each lap's status comes from the official track status feed. How often cautions happen is worked out across all circuits together. There is deliberately no chance figure for a single track: with only a handful of races at each one, it would mostly be luck.</p>
+        </div>
+      }
+      fanEmptyHint="Try another race or season."
     >
+      <TryChips
+        chips={chips}
+        value={raceId}
+        onSelect={v => setSearchParams(p => { p.set('race_id', v); return p }, { replace: true })}
+      />
       <div className="mb-6 flex flex-wrap gap-4">
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider text-muted">Race</label>
@@ -130,14 +145,17 @@ export default function RaceControlPage() {
         </div>
       </div>
 
-      {!ready && (
+      {!ready && !fan && (
         <p className="py-6 text-sm text-muted">Select a race above to see its caution timeline.</p>
       )}
 
-      {result && <CautionTimeline result={result} raceLabel={raceLabel} />}
+      {result && fan && (
+        <RaceControlFanView result={result} raceLabel={raceLabel} season={season} pooled={pooled} hazard={hazard} />
+      )}
+      {result && !fan && <CautionTimeline result={result} raceLabel={raceLabel} />}
 
       {/* ── The estimate pane, kept visually apart from the record above ── */}
-      {pooled && (
+      {pooled && !fan && (
         <section className="mt-10 border-t border-border pt-6">
           <h2 className="mb-1 text-sm font-semibold tracking-tight">
             How often does this happen at all?
@@ -195,7 +213,7 @@ export default function RaceControlPage() {
       )}
 
       {/* ── Per-circuit context, declared for what it is ── */}
-      {ready && hazard.row && (
+      {ready && !fan && hazard.row && (
         <section className="mt-8 rounded border border-border bg-surface/40 p-4">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
             This venue, as of the start of {season}

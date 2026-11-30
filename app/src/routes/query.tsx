@@ -8,6 +8,7 @@ import { useDatabaseStatus } from '../data/hooks/useDatabaseStatus'
 import { downloadCsv } from '../lib/csv'
 import { getSearchParam, setSearchParam } from '../lib/url'
 import { preferences, pushQueryHistory } from '../state/preferences'
+import { useSiteMode } from '../state/viewMode'
 import { EXAMPLES } from '../features/query-lab/examples'
 import SchemaExplorer from '../features/query-lab/SchemaExplorer'
 import ResultGrid from '../features/query-lab/ResultGrid'
@@ -57,6 +58,7 @@ function PanelKicker({ children }: { children: React.ReactNode }) {
 
 export default function QueryLab() {
   const reduce = useReducedMotion()
+  const fan = useSiteMode() === 'fan'
   const { status } = useDatabaseStatus()
   const [manifest, setManifest] = useState<DataManifest | null>(null)
   const [sql, setSql] = useState<string>(() => {
@@ -130,6 +132,12 @@ export default function QueryLab() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:h-[calc(100vh-3.5rem)]">
+      {fan && (
+        <p className="shrink-0 rounded-xl border border-border bg-surface px-4 py-3 text-[15px] leading-relaxed text-[rgb(var(--color-text))]">
+          This is for people who write SQL. Everything else on the site works without it.
+        </p>
+      )}
+
       {/* Header band */}
       <header className="relative shrink-0 overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br from-surface to-surface/40 px-5 py-3.5">
         <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[rgb(var(--color-accent))] to-transparent opacity-80" />

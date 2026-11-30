@@ -7,6 +7,8 @@ import { useFilters } from '../../state/FilterContext'
 import { transform, toCsvRows } from './transform'
 import './queries' // side-effect: registers the named query in the registry
 import type { DriverConsistencyRow } from './queries'
+import { useIsFan } from '../../ui/fan'
+import DriverConsistencyFanView from './FanView'
 
 export default function DriverConsistencyPage() {
   const prov = useProvenance()
@@ -16,12 +18,13 @@ export default function DriverConsistencyPage() {
     { season }
   )
 
+  const fan = useIsFan()
   const result = data ? transform(data) : null
 
   return (
     <FeaturePage
       title="Driver Consistency"
-      hook="How reliably does each driver extract the same pace the car is capable of? Lap-to-lap residual variance after removing car, tyre, dirty air, and conditions reveals whether a driver is dependably fast or brilliantly erratic."
+      hook="How reliably does each driver extract the same pace the car is capable of? Lap-to-lap residual variance after removing car, tyre, dirty air, and conditions suggests whether a driver is dependably fast or brilliantly erratic."
       badges={[
         {
           label: 'What It Means',
@@ -44,8 +47,17 @@ export default function DriverConsistencyPage() {
       isLoading={isLoading}
       error={error}
       isEmpty={result?.points.length === 0}
+      fanEmptyHint="Try another season."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Consistency is how little a driver's lap times jump around within a race, once a model has allowed for the car, tyres, fuel, traffic and conditions.</p>
+          <p>It is based on race laps, not qualifying, and it is a model's estimate. Being steady is a different thing from being fast.</p>
+          <p>Only clean laps count, with at least 10 in a race.</p>
+        </div>
+      }
     >
-      {result && <DriverConsistencyChart result={result} />}
+      {result && fan && <DriverConsistencyFanView result={result} season={season} />}
+      {result && !fan && <DriverConsistencyChart result={result} />}
     </FeaturePage>
   )
 }

@@ -127,7 +127,8 @@ describe.skipIf(!enabled)('AX-07 parity, 20 driver-race pairs', () => {
     expect(c.interval.kind).toBe('ci_order_stat_median')
     expect(c.n).toEqual({ count: k, unit: 'laps' })
     expect(c.policy_fields.rating_trust_label).toBe(o.lbl)
-    expect(c.caveats).toContain('AIR_STATE_FILTER')
+    expect(c.caveats).toContain('TRAFFIC_IN_GAP')
+    expect(c.caveats).not.toContain('AIR_STATE_FILTER')
   })
 
   it.each(PAIRS)('driver_race.pit_stops $race_id $driver_id = int_pit_strategy_value', ({ race_id, driver_id }) => {
@@ -165,7 +166,7 @@ describe.skipIf(!enabled)('AX-07 parity, 20 driver-race pairs', () => {
     expect(thin.policy_fields.rating_trust_label).toBe('thin')
     expect(thin.n.count).toBeLessThan(ok.n.count)
     expect(thin.interval.high - thin.interval.low).toBeGreaterThan(ok.interval.high - ok.interval.low)
-    expect(thin.display).toMatch(/thin/)
+    expect(thin.display).toMatch(/few laps/)
   })
 
   it('demo races say what the AX-07 brief expects', () => {

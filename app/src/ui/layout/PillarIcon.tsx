@@ -67,6 +67,10 @@ const ICONS: Record<string, (p: IconProps) => JSX.Element> = {
   'data-quality': (p) => (
     <svg {...base} {...p}><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
   ),
+  // How it works-pipeline: three linked stages
+  'how-it-works': (p) => (
+    <svg {...base} {...p}><rect x="2.5" y="9" width="5" height="6" rx="1" /><rect x="16.5" y="9" width="5" height="6" rx="1" /><circle cx="12" cy="12" r="2.5" /><path d="M7.5 12h2M14.5 12h2" /></svg>
+  ),
   // Roadmap-clock / horizon (work still ahead)
   roadmap: (p) => (
     <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>

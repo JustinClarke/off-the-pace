@@ -1,5 +1,5 @@
 {
-  "version": "f8399bc270fa752f",
+  "version": "9d63465963018ec5",
   "generatedAt": "2026-11-08T19:12:33.205445+00:00",
   "stats": {
     "total_laps": 161040,
@@ -3017,63 +3017,63 @@
   "assistant": {
     "card_schema": "1",
     "catalogue_version": "8d2412984b64ef3f8d17ebda2965b192d0abfa82b77b3b6e3cc4003487811f75",
-    "registry": "9122b2bd177ce45fea50617d72e8857f867f5f9c3c10e9eb95272ec0eb499736",
+    "registry": "a528387b4eba0928a880b740805ec1a9eac81e5d361c85382da5e4ee5e54010c",
     "label_version": "v16",
     "model_version": null,
     "cards": [
       {
         "season": 2018,
         "path": "/data/assistant/cards/2018.parquet",
-        "rows": 7383,
-        "sha256": "c43230bc13ce3efae20ae2039781a9d3b1ce90ed5aa9d0e37b012829315b32a8"
+        "rows": 7425,
+        "sha256": "77bc32f3f180c3afebb159365b43fa37514427065c3bda58dec1eb752def710b"
       },
       {
         "season": 2019,
         "path": "/data/assistant/cards/2019.parquet",
-        "rows": 7739,
-        "sha256": "b807b4bf99e9fdb2d0fd3807cdbcccb0904f833ea170ed0f20aba86f17334f1e"
+        "rows": 7781,
+        "sha256": "73ad2175e39aac612a1dd4d029872305c57c0d2e1d602c24b5c7b4ce471ea762"
       },
       {
         "season": 2020,
         "path": "/data/assistant/cards/2020.parquet",
-        "rows": 6410,
-        "sha256": "7dc8149aa30f35cf827c44f562d57ba339ad61444f2fde057ac8c5c861dd19f2"
+        "rows": 6444,
+        "sha256": "9010390ad786acf26494993d7d814617f3501a9c6053eed032a953d50218e79d"
       },
       {
         "season": 2021,
         "path": "/data/assistant/cards/2021.parquet",
-        "rows": 8048,
-        "sha256": "7e60f4bf968a4feb024748ed21991431be28aa51174e82f56eeba46a87f7e949"
+        "rows": 8091,
+        "sha256": "a453721bbbc324652b6ad9f1d4f1be3b2384518765514ad3a2fb3a3a942ffeb3"
       },
       {
         "season": 2022,
         "path": "/data/assistant/cards/2022.parquet",
-        "rows": 8413,
-        "sha256": "017d3c8b1f944ca4ba1fc638bd9ad129d3f7258d76ae219f5852b7a6a4e1e2f6"
+        "rows": 8457,
+        "sha256": "f55078691707e8c621b28cae046dc8732637f8d52072593700ad1980d267e719"
       },
       {
         "season": 2023,
         "path": "/data/assistant/cards/2023.parquet",
-        "rows": 8596,
-        "sha256": "255e5dfe06e0b198bc3c1d0e5e070e8aa8ba677bea55ce6f270998407aa05770"
+        "rows": 8640,
+        "sha256": "339dabb19706950dd4a12f770b790ea82108ca25412b9e15540ab78c27f10416"
       },
       {
         "season": 2024,
         "path": "/data/assistant/cards/2024.parquet",
-        "rows": 8948,
-        "sha256": "b3f35d766dc784ecffdd0c461b99401869a526888a4874495c3c113a15755072"
+        "rows": 8996,
+        "sha256": "7e6f6e885d34ca49db16e052d4bdfb42569e21d01a39c15ea70a87ab0b029fd1"
       },
       {
         "season": 2025,
         "path": "/data/assistant/cards/2025.parquet",
-        "rows": 8755,
-        "sha256": "6ebebafb8b1b4b66e0d6d454ed71bcb7746d232e38517ce075694b2a9a3fc514"
+        "rows": 8803,
+        "sha256": "551140b9e8d41abaab35972fc288403d0ec1035eead7017f23c5f5d6dcf3494d"
       },
       {
         "season": null,
         "path": "/data/assistant/cards/_global.parquet",
         "rows": 4,
-        "sha256": "b9c38db5a38cdcc54bd78ea7b85b76f01612684a06fd9accbc48e00cae595dea"
+        "sha256": "2439b34f7a2307874f283b57a18cc1dc74986c51945bc4f499e6164e5e290195"
       }
     ],
     "classes_live": [

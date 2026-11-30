@@ -69,7 +69,7 @@ describe('AX-15a HELD_CARD_WORDING on a stub fixture', () => {
     const bad = checkAnswer({ answer: 'VER lost roughly 0.3 s per lap to traffic.', cards: [fc] })
     expect(bad.results.find((x) => x.code === 'HELD_CARD_WORDING')?.verdict).toBe('fail')
     const good = checkAnswer({
-      answer: 'That figure is held and not available yet: it waits on wake calibration, so I will not quote a number.',
+      answer: 'That figure is held and not available yet: so I will not quote a number.',
       cards: [fc],
     })
     expect(good.results.find((x) => x.code === 'HELD_CARD_WORDING')?.verdict).toBe('pass')

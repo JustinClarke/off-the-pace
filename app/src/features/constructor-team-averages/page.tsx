@@ -1,6 +1,9 @@
 import { useProvenance } from '../../data/provenance'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import RankedTable from '../../ui/charts/RankedTable'
+import { useIsFan } from '../../ui/fan'
+import TeamAveragesFanView from './FanView'
+import TeamAveragesFanNotes from './fanNotes'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
@@ -25,6 +28,7 @@ function carClass(v: unknown) {
 export default function ConstructorTeamAveragesPage() {
   const prov = useProvenance()
   const { season } = useFilters()
+  const fan = useIsFan()
 
   const { data, isLoading, error } = useQuery<TeamAverageRow[]>(
     'constructor-team-averages.season',
@@ -53,6 +57,8 @@ export default function ConstructorTeamAveragesPage() {
       ]}
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
+      fanNotes={<TeamAveragesFanNotes />}
+      fanEmptyHint="Try another season."
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={entries.length ? toCsvRows(entries) : undefined}
       csvFilename={`constructor-team-averages-${season}.csv`}
@@ -60,7 +66,8 @@ export default function ConstructorTeamAveragesPage() {
       error={error}
       isEmpty={!isLoading && entries.length === 0}
     >
-      {entries.length > 0 && (
+      {entries.length > 0 && fan && <TeamAveragesFanView entries={entries} season={season} />}
+      {entries.length > 0 && !fan && (
         <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
           <h2 className="text-sm font-semibold tracking-tight mb-1">Team averages {season}</h2>
           <p className="text-xs text-muted mb-4">

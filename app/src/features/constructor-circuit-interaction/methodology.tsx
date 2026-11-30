@@ -11,8 +11,7 @@ export const methodologyContent = (
         from their own season mean at a given circuit, estimated using exponentially weighted
         smoothing and Bayesian shrinkage toward zero (prior weight = 3 races).</li>
       <li><strong>Sign convention</strong>: negative = constructor outperforms their season average
-        at that circuit (green), positive = underperforms (red). Ferrari at Monza, for instance,
-        typically shows a negative (favorable) interaction due to their low-drag setup.</li>
+        at that circuit (green), positive = underperforms (red).</li>
       <li><strong>Average shown</strong>: cells display the multi-season average of the race-level
         interaction, requiring at least 2 races at the circuit to appear.</li>
     </ul>

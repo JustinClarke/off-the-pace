@@ -6,13 +6,13 @@ import { policy } from '../honesty/checker'
 
 const TOOLS = ['get_fact_cards', 'query_data', 'list_values', 'compare_lap_times', 'make_chart', 'explain_page', 'navigate']
 const TYPES = [
-  'teammate_race', 'season_standing', 'why_slow', 'stint_describe', 'safety_car_rate', 'tyre_life',
+  'teammate_race', 'season_standing', 'why_slow', 'stint_describe', 'race_facts', 'safety_car_rate', 'tyre_life',
   'corner_phase', 'observed_count', 'lookup_navigate', 'what_if', 'held_class',
 ]
 const ID_TEMPLATE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*:[^\s]+$/
 
 describe('AX-21 playbook schema', () => {
-  it('has a version, classes_live T and the eleven taxonomy types, unique', () => {
+  it('has a version, classes_live T and the twelve taxonomy types, unique', () => {
     expect(playbook.version).toBeGreaterThanOrEqual(1)
     expect(playbook.classes_live).toEqual(['T'])
     const types = playbook.types.map((t) => t.type)
@@ -46,7 +46,7 @@ describe('AX-21 playbook schema', () => {
   }
 
   it('the bundle enum is the types with a card recipe', () => {
-    expect(bundleTypes()).toEqual(['corner_phase', 'safety_car_rate', 'season_standing', 'stint_describe', 'teammate_race', 'tyre_life', 'why_slow'])
+    expect(bundleTypes()).toEqual(['corner_phase', 'race_facts', 'safety_car_rate', 'season_standing', 'stint_describe', 'teammate_race', 'tyre_life', 'why_slow'])
   })
 
   it('the glossary has the six skill measures, each with a model-facing line', () => {

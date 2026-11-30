@@ -120,8 +120,8 @@ describe('providers, pages and the session cache', () => {
   it('columns and card_kind say so until a provider registers', async () => {
     const r = await listValues({ domain: 'columns', query: 'x' })
     expect(r).toMatchObject({ status: 'no_data' })
-    expect(r.note).toMatch(/AX-05/)
-    expect((await listValues({ domain: 'card_kind' })).note).toMatch(/AX-04/)
+    expect(r.note).toBe('No columns provider registered yet.')
+    expect((await listValues({ domain: 'card_kind' })).note).toBe('No card_kind provider registered yet.')
   })
   it('a registered provider is served and cached', async () => {
     let calls = 0

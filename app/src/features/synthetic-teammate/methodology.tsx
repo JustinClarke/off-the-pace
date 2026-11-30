@@ -5,8 +5,8 @@ export const methodologyContent = (
     <p>
       The synthetic teammate comparison removes the strategic divergence between
       drivers on the same car. Instead of comparing raw lap times, it weight-corrects
-      each driver's pace by the teammate's adjusted lap time, isolating pure skill
-      from strategy and position effects.
+      each driver's pace by the teammate's adjusted lap time, giving an estimate of driver pace
+      with strategy and position effects modelled out.
     </p>
     <ul className="list-disc pl-4 mt-3 space-y-1">
       <li><strong>Skill proxy</strong>: ego pace minus the synthetic teammate's

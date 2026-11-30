@@ -5,6 +5,9 @@ import { NavLink } from 'react-router-dom'
 import { pillars } from '../../nav/pillars'
 import { FEATURE_FLAGS } from '../../config'
 import PillarIcon from './PillarIcon'
+import { FAN_GROUPS, fanPillar } from '../../nav/fanCopy'
+import { useSiteMode } from '../../state/viewMode'
+import type { Pillar } from '../../nav/pillars'
 
 interface SidebarProps {
   collapsed?: boolean
@@ -13,7 +16,53 @@ interface SidebarProps {
   onNavigate?: () => void
 }
 
+interface NavItemProps {
+  pillar: Pillar
+  label: string
+  collapsed: boolean
+  quiet?: boolean
+  onNavigate?: () => void
+}
+
+function NavItem({ pillar, label, collapsed, quiet, onNavigate }: NavItemProps) {
+  return (
+    <li>
+      <NavLink
+        to={pillar.path}
+        end={pillar.path === '/'}
+        onClick={onNavigate}
+        title={collapsed ? label : undefined}
+        className={({ isActive }) =>
+          [
+            'group relative flex items-center gap-3 rounded-md px-3 py-2 transition-colors',
+            quiet && !isActive ? 'text-[12px] text-muted/70' : 'text-[13px]',
+            isActive
+              ? 'bg-accent-subtle font-medium text-accent'
+              : 'text-muted hover:bg-[rgb(var(--color-bg)/0.6)] hover:text-[rgb(var(--color-text))]',
+          ].join(' ')
+        }
+      >
+        {({ isActive }) => (
+          <>
+            {/* active accent rail */}
+            <span
+              aria-hidden
+              className={[
+                'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[rgb(var(--color-accent))] transition-opacity',
+                isActive ? 'opacity-100' : 'opacity-0',
+              ].join(' ')}
+            />
+            <PillarIcon id={pillar.id} className="shrink-0" />
+            {!collapsed && <span className="truncate">{label}</span>}
+          </>
+        )}
+      </NavLink>
+    </li>
+  )
+}
+
 export default function Sidebar({ collapsed = false, onToggle, onNavigate }: SidebarProps) {
+  const mode = useSiteMode()
   const visible = pillars.filter(
     (p) => !p.featureFlag || FEATURE_FLAGS[p.featureFlag as keyof typeof FEATURE_FLAGS],
   )
@@ -35,49 +84,69 @@ export default function Sidebar({ collapsed = false, onToggle, onNavigate }: Sid
         {!collapsed && <span className="text-sm font-bold tracking-tight">Off The Pace</span>}
       </div>
 
-      <ul className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3">
-        {visible.map((pillar) => (
-          <li key={pillar.id}>
-            <NavLink
-              to={pillar.path}
-              end={pillar.path === '/'}
-              onClick={onNavigate}
-              title={collapsed ? pillar.label : undefined}
-              className={({ isActive }) =>
-                [
-                  'group relative flex items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors',
-                  isActive
-                    ? 'bg-accent-subtle font-medium text-accent'
-                    : 'text-muted hover:bg-[rgb(var(--color-bg)/0.6)] hover:text-[rgb(var(--color-text))]',
-                ].join(' ')
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {/* active accent rail */}
-                  <span
-                    aria-hidden
+      <div className="flex-1 overflow-y-auto px-2 py-3">
+        {mode === 'engineer' ? (
+          <ul className="space-y-0.5">
+            {visible.map((pillar) => (
+              <NavItem key={pillar.id} pillar={pillar} label={pillar.label} collapsed={collapsed} onNavigate={onNavigate} />
+            ))}
+          </ul>
+        ) : (
+          <>
+            <ul className="space-y-0.5">
+              {visible.filter((p) => p.id === 'home').map((pillar) => (
+                <NavItem key={pillar.id} pillar={pillar} label={fanPillar(pillar.id)?.label ?? pillar.label} collapsed={collapsed} onNavigate={onNavigate} />
+              ))}
+            </ul>
+            {FAN_GROUPS.map((group) => {
+              const items = group.pillars
+                .map((id) => visible.find((p) => p.id === id))
+                .filter((p): p is Pillar => !!p)
+              if (!items.length) return null
+              const headingId = `fan-group-${group.id}`
+              return (
+                <section key={group.id} data-fan-group={group.id} aria-labelledby={headingId} className={group.quiet ? 'opacity-90' : ''}>
+                  <h2
+                    id={headingId}
                     className={[
-                      'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[rgb(var(--color-accent))] transition-opacity',
-                      isActive ? 'opacity-100' : 'opacity-0',
+                      'mt-4 px-3 pb-1 font-mono text-[9px] uppercase tracking-widest',
+                      group.quiet ? 'text-muted/50' : 'text-muted/80',
+                      collapsed ? 'sr-only' : '',
                     ].join(' ')}
-                  />
-                  <PillarIcon id={pillar.id} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{pillar.label}</span>}
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+                  >
+                    {group.heading}
+                  </h2>
+                  {collapsed && <div aria-hidden className="mx-3 my-2 border-t border-border" />}
+                  <ul className="space-y-0.5">
+                    {items.map((pillar) => (
+                      <NavItem
+                        key={pillar.id}
+                        pillar={pillar}
+                        label={fanPillar(pillar.id)?.label ?? pillar.label}
+                        collapsed={collapsed}
+                        quiet={group.quiet}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )
+            })}
+          </>
+        )}
+      </div>
 
       <div className="border-t border-border px-3 py-3 flex items-end justify-between gap-2">
         {!collapsed && (
-          <p className="font-mono text-[10px] leading-relaxed text-muted/70">
-            Client-side F1 analytics.
-            <br />
-            DuckDB-Wasm + ONNX.
-          </p>
+          mode === 'engineer' ? (
+            <p className="font-mono text-[10px] leading-relaxed text-muted/70">
+              Client-side F1 analytics.
+              <br />
+              DuckDB-Wasm + ONNX.
+            </p>
+          ) : (
+            <p className="text-[12px] leading-relaxed text-muted">F1 data that runs in your browser.</p>
+          )
         )}
         {onToggle && (
           <button

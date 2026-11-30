@@ -6,7 +6,8 @@ export type PaceMode = 'race' | 'qualifying'
 
 export interface ConstructorPaceRow {
   constructor_id: string
-  constructor_structural_pace_s: number
+  /** Race grain: NULL where the team has no estimate (too few measured laps). */
+  constructor_structural_pace_s: number | null
   /** Season grain: NULL below 3 races (AP-07). Race grain: per-race SE. */
   constructor_structural_pace_se_s: number | null
   /** Race grain: stored +/-1.96 CI. Season grain: NULL, computed in transform.ts with the t quantile. */

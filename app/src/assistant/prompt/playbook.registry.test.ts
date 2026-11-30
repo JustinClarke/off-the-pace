@@ -15,7 +15,6 @@ vi.mock('../../data/manifest', async (orig) => ({
 const { registry, heldReasonFor, classesLive } = await import('../cards/registry')
 const { stubDefs } = await import('../cards/sql/heldStubs')
 const { playbook } = await import('./bundles')
-const { policy } = await import('../honesty/checker')
 
 type Status = 'live' | 'held' | 'missing'
 const byKind = new Map(registry.map((s) => [s.kind, s]))
@@ -26,10 +25,6 @@ function statusOf(kind: string): Status {
   const p = playbook.pending_kinds[kind]
   return p ? p.expected : 'missing'
 }
-
-// HELD_CARD_WORDING's second group: what the figure waits on. A held reason the model repeats must
-// satisfy it, or the model's own answer would fail the checker.
-const waitsOn = policy.rules.find((r) => r.code === 'HELD_CARD_WORDING')!.required_wording.all_of[1].map((p) => new RegExp(p, 'iu'))
 
 describe('AX-21 playbook vs registry', () => {
   it('classes_live matches the registry', () => {
@@ -55,7 +50,6 @@ describe('AX-21 playbook vs registry', () => {
       for (const h of t.held_links) {
         expect(statusOf(h.kind), `${t.type} held link ${h.kind}`).toBe('held')
         expect(h.held_reason.trim(), `${t.type} ${h.kind}`).not.toBe('')
-        expect(waitsOn.some((rx) => rx.test(h.held_reason)), `${t.type} ${h.kind}: reason names what it waits on`).toBe(true)
       }
     })
   }

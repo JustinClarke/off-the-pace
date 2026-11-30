@@ -1,5 +1,4 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { RankedTable } from '../../ui/charts'
@@ -8,20 +7,26 @@ import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
-import { transform, toCsvRows } from './transform'
+import { transform, toCsvRows, isMeasured } from './transform'
 import './queries'
 import type { DirtyAirCostRow } from './queries'
-import type { DirtyAirResult } from './transform'
+import type { DirtyAirRow } from './transform'
+import { fanDefaultRace, useIsFan } from '../../ui/fan'
+import DirtyAirCostFanView from './FanView'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
-const columns: RankedTableColumn<DirtyAirResult>[] = [
-  { key: 'rank', header: '#', align: 'right' },
+const dash = '—'
+
+const columns: RankedTableColumn<DirtyAirRow>[] = [
+  { key: 'rank', header: '#', align: 'right', render: (v) => (v === null ? dash : String(v)) },
   { key: 'driver_id', header: 'Driver', align: 'left' },
   {
     key: 'total_dirty_air_cost_s',
     header: 'Total Cost',
     align: 'right',
-    render: (v) => `${(v as number).toFixed(2)}s`,
+    render: (v) => (v === null ? dash : `${(v as number).toFixed(2)}s`),
     cellClass: (v) => {
+      if (v === null) return 'text-muted'
       const n = v as number
       if (n >= 5) return 'text-red-400'
       if (n >= 2) return 'text-amber-400'
@@ -32,9 +37,9 @@ const columns: RankedTableColumn<DirtyAirResult>[] = [
     key: 'avg_tax_s',
     header: 'Avg/Lap',
     align: 'right',
-    render: (v) => `${(v as number).toFixed(3)}s`,
+    render: (v) => (v === null ? dash : `${(v as number).toFixed(3)}s`),
   },
-  { key: 'taxed_laps', header: 'Taxed Laps', align: 'right' },
+  { key: 'taxed_laps', header: 'Taxed Laps', align: 'right', render: (v) => (v === null ? dash : String(v)) },
   { key: 'total_laps', header: 'Total Laps', align: 'right' },
 ]
 
@@ -44,23 +49,24 @@ export default function DirtyAirCostPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const raceId = searchParams.get('race') ?? ''
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams)
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
 
+  // Fan view opens on the season's latest race (not written to the URL); Engineer view keeps the explicit choice.
+  const fan = useIsFan()
+  const effectiveRace = fanDefaultRace(raceId, raceOptions, fan)
+
   const { data, isLoading, error } = useQuery<DirtyAirCostRow[]>(
     'dirty-air-cost.race',
-    { season, raceId: raceId || '' }
+    { season, raceId: effectiveRace || '' }
   )
 
+  // A driver's total can be unmeasured (NULL). Fan view leaves such a driver out and counts them; Engineer view keeps
+  // them in the table, last and unranked, with dashes.
   const result = data ? transform(data) : null
+  const measured = result?.filter(isMeasured) ?? []
+  const unmeasured = (result?.length ?? 0) - measured.length
   const circuitLabel = raceId
     ? raceOptions.find(r => r.value === raceId)?.label ?? raceId
     : null
@@ -87,15 +93,23 @@ export default function DirtyAirCostPage() {
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
       csvRows={data ? toCsvRows(data) : undefined}
-      csvFilename={`dirty-air-${raceId || season}.csv`}
-      isLoading={isLoading}
+      csvFilename={`dirty-air-${effectiveRace || season}.csv`}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
-      isEmpty={!isLoading && !!raceId && result?.length === 0}
+      isEmpty={(fan && !racesLoading && !raceOptions.length) || (!isLoading && !!effectiveRace && !!result && (fan ? measured : result).length === 0)}
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>The total is how many seconds, added up over the race, the model thinks each driver lost by running close behind another car. A driver fighting through traffic, or stuck behind a slower car, collects the most.</p>
+          <p>It can help explain why a quick car finished lower than expected, and why tracks where passing is hard tend to hurt drivers in the middle of the field.</p>
+          <p>A lap is charged when the lap before it was spent less than 1.5 seconds behind the car ahead through the middle of the lap. Every charged lap costs the same estimated amount at every track. The first lap on new tyres, laps after a safety car or red flag, and pit laps are not charged.</p>
+        </div>
+      }
+      fanEmptyHint="Try another race or season. Some races have no usable laps."
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
         <select
-          value={raceId}
+          value={effectiveRace}
           onChange={e =>
             setSearchParams(p => {
               e.target.value ? p.set('race', e.target.value) : p.delete('race')
@@ -114,11 +128,12 @@ export default function DirtyAirCostPage() {
         </select>
       </div>
 
-      {!raceId && (
+      {!raceId && !fan && (
         <p className="text-sm text-muted py-8 text-center">Select a race to view the dirty air cost leaderboard.</p>
       )}
 
-      {result && raceId && result.length > 0 && (
+      {result && fan && effectiveRace && measured.length > 0 && <DirtyAirCostFanView result={measured} unmeasured={unmeasured} />}
+      {result && !fan && raceId && result.length > 0 && (
         <div className="flex flex-col gap-4">
           {circuitLabel && (
             <p className="text-xs text-muted uppercase tracking-wider font-mono">
@@ -128,6 +143,11 @@ export default function DirtyAirCostPage() {
           <section className="rounded-xl border border-border bg-white/[0.015] p-4 sm:p-5">
             <h2 className="text-sm font-semibold tracking-tight mb-3">Dirty air cost by driver</h2>
             <RankedTable rows={result} columns={columns} />
+            {unmeasured > 0 && (
+              <p className="text-xs text-muted mt-2">
+                {dash} = not measured for this race; {unmeasured === 1 ? 'that driver is' : 'those drivers are'} listed last and not ranked.
+              </p>
+            )}
           </section>
         </div>
       )}

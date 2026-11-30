@@ -78,7 +78,7 @@ export function formatRecord(rec: RunRecord): string {
     `  tools:  ${tools}`,
     `  cards cited: ${rec.cards_cited.join(', ') || '(none)'}${rec.on_screen.length ? `   on-screen pre-load: ${rec.on_screen.join(', ')}` : ''}`,
     `  checker: ${rec.checker.ok ? 'pass' : `FAIL ${rec.checker.failed.join(',')}`}${rec.checker.pending.length ? ` pending ${rec.checker.pending.join(',')}` : ''}   fired: ${rec.checker.fired.map((f) => `${f.code}:${f.verdict}`).join(' ') || '(none)'}`,
-    `  grounding: ${rec.grounding.ungrounded.length ? `UNGROUNDED ${rec.grounding.ungrounded.join(', ')}` : 'ok'}${rec.repaired ? `   (one repair turn used; first draft failed ${[...(rec.first_draft?.failed ?? []), ...(rec.first_draft?.ungrounded ?? []).map((u) => `number ${u}`)].join(',')})` : ''}${rec.notes.length ? `   notes: ${rec.notes.map((n) => `${n.code}`).join(',')}` : ''}`,
+    `  grounding: ${rec.grounding.ungrounded.length ? `UNGROUNDED ${rec.grounding.ungrounded.join(', ')}` : 'ok'}${rec.repaired ? `   (one repair turn used; first draft failed ${[...(rec.first_draft?.failed ?? []), ...(rec.first_draft?.ungrounded ?? []).map((u) => `ungrounded ${u}`)].join(',')})` : ''}${rec.notes.length ? `   notes: ${rec.notes.map((n) => `${n.code}`).join(',')}` : ''}`,
     `  ${rec.budget_line}`,
   ].join('\n')
 }

@@ -16,12 +16,14 @@
 //   budget           peak context of the run (budget.peak_context, the largest single-round context) <= 18,000.
 //                    AX-13 ruling 1 (2026-11-08): the peak was meant, not the sum over rounds; budget.total is reported only
 //   limits           no call refused by the 4-call limit, no ROUND_LIMIT, rounds <= 5
-//   answered         the run ended with an answer (no endpoint error, no round-limit stop)
+//   answered         the run ended with an answer (no endpoint error, no round-limit stop, not withheld)
 import type { Card } from '../cards/card.types'
 import { toCheckerCard } from '../cards/project'
 import { checkAnswer, type CheckReport, type FactCard } from '../honesty/checker'
 import { queryResultToCheckerCard, type QueryResultLike } from '../honesty/queryCard'
 import { extractAnswerNumbers, findUngroundedNumbers } from '../grounding'
+import { findUngroundedNames } from '../nameGrounding'
+import type { EntityRow } from '../listValues'
 import { playbook } from '../prompt/bundles'
 import { MAX_TOOL_CALLS } from '../core/budget'
 import { MAX_ROUNDS } from '../core/loop'
@@ -30,11 +32,14 @@ import type { ExpectedCard, Question } from './questions'
 /** AI-07 / AX-13 Decided: no run over 18,000 tokens of peak context (AX-13 ruling 1: peak_context, not the sum over rounds). */
 export const RUN_TOKEN_LIMIT = 18000
 
+const NOT_AVAILABLE = /\bheld\b|\bnot (yet )?(available|published)\b/i
+
 /** Held / refusal reasons a refuse or hedge answer must give, by key (all keys of a question must match). */
 export const HELD_REASON_PATTERNS: Record<string, RegExp> = {
-  wake_calibration: /\bwake[- ]calibration\b|\bdirty[- ]air (work|calibration)\b/i,
-  traffic_remeasure: /\bre-?measur|\bwake[- ]calibration\b|\bdirty[- ]air calibration\b/i,
-  ml_redo: /\b(ML|model) redo\b/i,
+  // An answer says the figure is not available and names no internal work (HELD_CARD_WORDING forbids that).
+  wake_calibration: NOT_AVAILABLE,
+  traffic_remeasure: NOT_AVAILABLE,
+  ml_redo: NOT_AVAILABLE,
   reproduction_rate: /\breproduc|\babout (a|one) third\b|\bone (in|time in) three\b|\b33\.9 ?%/i,
   suppressed: /\bno reliable (gap|value|rating|number)\b/i,
   unrated: /\bnot rated\b|\bno dry (paired )?laps\b|\bwet race\b/i,
@@ -172,7 +177,7 @@ export function checkerCardsFor(obs: RunObservation, table: CardTable): { cards:
 }
 
 /** Grade one run. `table` is the published card table the run used (expected values are read from it now). */
-export function grade(q: Question, obs: RunObservation, table: CardTable): GradeResult {
+export function grade(q: Question, obs: RunObservation, table: CardTable, entities?: readonly EntityRow[]): GradeResult {
   const answer = obs.answer ?? ''
   const errored = obs.status === 'error'
   const { cards, checker, unknown } = checkerCardsFor(obs, table)
@@ -183,17 +188,20 @@ export function grade(q: Question, obs: RunObservation, table: CardTable): Grade
 
   const checks = {} as Record<CheckName, CheckResult>
 
-  checks.answered = errored ? bad(`endpoint error: ${obs.error ?? ''}`) : obs.status === 'no_answer' ? bad('no answer (round limit)') : ok()
+  checks.answered = errored ? bad(`endpoint error: ${obs.error ?? ''}`) : obs.status === 'no_answer' ? bad(obs.loop_notes.includes('WITHHELD') ? 'no answer (withheld: unsupported)' : 'no answer (round limit)') : ok()
 
   // grounded
   const ungrounded = findUngroundedNumbers(answer, { cards, results: obs.results, texts: [q.text] })
+  const ungroundedNames = findUngroundedNames(answer, { cards, results: obs.results, texts: [q.text], entities })
   checks.grounded = errored
     ? na('errored run')
     : unknown.length
       ? bad(`cards not in the table: ${unknown.slice(0, 3).join(', ')}`)
       : ungrounded.length
         ? bad(`ungrounded: ${ungrounded.map((u) => u.text).join(', ')}`)
-        : ok()
+        : ungroundedNames.length
+          ? bad(`ungrounded name: ${ungroundedNames.map((u) => `${u.text} (${u.note})`).join(', ')}`)
+          : ok()
 
   // expected_value
   const quotes = q.expected_cards.filter((e) => e.quote)

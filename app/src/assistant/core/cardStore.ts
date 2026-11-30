@@ -4,6 +4,7 @@
 // them through DuckDB-wasm (AX-14); the headless CLI loads them through the AX-04 adapter or from a
 // build-cards cards.json. Both feed createCardStore, so the dispatcher never knows where cards came from.
 import type { Card } from '../cards/card.types'
+import { withPlainHeldReason } from '../cards/heldReason'
 
 export interface CardScopeQuery {
   season?: number
@@ -34,7 +35,8 @@ const byLiveThenId = (a: Card, b: Card): number => {
 
 export function createCardStore(cards: readonly Card[]): CardStore {
   const ids = new Map<string, Card>()
-  for (const c of cards) ids.set(c.id, c)
+  // Held reasons are developer text: everything downstream (model, grounding, drawer) reads the plain sentence.
+  for (const c of cards) ids.set(c.id, withPlainHeldReason(c))
   const sortedIds = [...ids.keys()].sort()
   const byKind = new Map<string, Card[]>()
   const byRoute = new Map<string, Card[]>()

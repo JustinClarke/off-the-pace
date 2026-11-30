@@ -21,8 +21,10 @@ export const queryWetRaceSpecialist = registerQuery<void, WetRaceRow[]>(
     return rawQuery<WetRaceRow>(`
       SELECT
         driver_id,
-        SUM(CASE WHEN race_wet_flag THEN 1 ELSE 0 END)               AS wet_races,
-        SUM(CASE WHEN NOT race_wet_flag THEN 1 ELSE 0 END)           AS dry_races,
+        -- CAST: SUM of an INTEGER is HUGEINT, which duckdb-wasm hands back as a 4-word array
+        -- (rendered as "8000" for 8); an INTEGER comes back as a plain number.
+        CAST(SUM(CASE WHEN race_wet_flag THEN 1 ELSE 0 END) AS INTEGER)     AS wet_races,
+        CAST(SUM(CASE WHEN NOT race_wet_flag THEN 1 ELSE 0 END) AS INTEGER) AS dry_races,
         AVG(CASE WHEN race_wet_flag THEN driver_skill_proxy_mean_s END)      AS wet_skill_s,
         AVG(CASE WHEN NOT race_wet_flag THEN driver_skill_proxy_mean_s END)  AS dry_skill_s,
         AVG(CASE WHEN race_wet_flag THEN driver_skill_proxy_mean_s END)

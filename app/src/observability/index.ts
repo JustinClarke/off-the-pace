@@ -2,12 +2,12 @@
 //
 // No-op until configured. Error tracking activates only when VITE_SENTRY_DSN is set; RUM
 // metrics are emitted only when a DSN or a VITE_RUM_ENDPOINT beacon target exists. The Sentry
-// SDK is *dynamically* imported, so it ships as a separate chunk fetched solely when a DSN is
-// present the default (telemetry-off) build pays zero bundle cost for it.
+// SDK is *dynamically* imported behind a build-time DSN check: a build with a DSN ships it as a
+// separate chunk, and the default (telemetry-off) build does not ship it at all.
 //
 // Telemetry must never break the app: every path here swallows its own errors.
 
-type SentryModule = typeof import('@sentry/react')
+type SentryModule = typeof import('./sentrySdk')
 
 const env = import.meta.env
 const DSN = env.VITE_SENTRY_DSN
@@ -33,20 +33,24 @@ export function isRumEnabled(): boolean {
 
 /** Initialise error tracking. Idempotent; safe to call before render. No-op without a DSN. */
 export async function initObservability(): Promise<void> {
-  if (initStarted || !DSN) return
-  initStarted = true
-  try {
-    const Sentry = await import('@sentry/react')
-    Sentry.init({
-      dsn: DSN,
-      environment: ENVIRONMENT,
-      release: RELEASE,
-      tracesSampleRate: clamp01(Number(env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? '0')),
-    })
-    sentry = Sentry
-  } catch (err) {
-    // Telemetry is best-effort; a failed SDK load must not take down the page.
-    console.warn('[observability] Sentry init failed; continuing without it', err)
+  // Read import.meta.env directly (not through `env`): the build replaces it with a literal, which
+  // is what lets a DSN-less build drop the SDK chunk.
+  if (import.meta.env.VITE_SENTRY_DSN) {
+    if (initStarted) return
+    initStarted = true
+    try {
+      const Sentry = await import('./sentrySdk')
+      Sentry.init({
+        dsn: DSN,
+        environment: ENVIRONMENT,
+        release: RELEASE,
+        tracesSampleRate: clamp01(Number(env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? '0')),
+      })
+      sentry = Sentry
+    } catch (err) {
+      // Telemetry is best-effort; a failed SDK load must not take down the page.
+      console.warn('[observability] Sentry init failed; continuing without it', err)
+    }
   }
 }
 

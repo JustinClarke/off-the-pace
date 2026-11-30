@@ -3,7 +3,10 @@
 // so COEP `require-corp` doesn't block them; threads work when the page is
 // cross-origin-isolated, and degrade to single-threaded otherwise.
 
-import * as ort from 'onnxruntime-web'
+// The `/wasm` entry is the CPU-only build: every session here uses the 'wasm' execution provider,
+// so the default entry's WebGPU/WebNN code would only add download weight. It loads
+// ort-wasm-simd-threaded.{mjs,wasm} from /ort/.
+import * as ort from 'onnxruntime-web/wasm'
 import { loadModelManifest, getModelSpec, MODELS_BASE } from './manifest'
 import { track } from '../observability'
 

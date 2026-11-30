@@ -34,9 +34,20 @@ export async function waitForPerfMark(
   return value
 }
 
-/** Assert the feature did not fall into the DataBoundary query-error state. */
+/** Assert the feature did not fall into the DataBoundary query-error state (Engineer or Fan wording). */
 export async function expectNoQueryError(page: Page): Promise<void> {
   await expect(page.getByText('Query failed', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('This view could not load its data', { exact: false })).toHaveCount(0)
+}
+
+/**
+ * Open the app in Engineer view (the site defaults to Fan). Specs that assert Engineer internals (technical
+ * titles, tables, the "Export CSV" button, picker classes) call this before navigating.
+ */
+export async function useEngineerView(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('otp:view-mode', JSON.stringify('engineer')) } catch { /* no storage */ }
+  })
 }
 
 /** Navigate to a data route and wait for its FeaturePage <h1> title to render. */

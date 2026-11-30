@@ -39,6 +39,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Home /> },
       // Roadmap needs no data engine-keep it out of DataLayout so it renders instantly.
       { path: '/roadmap', element: lazyRoute(() => import('./routes/roadmap')) },
+      { path: '/how-it-works', element: lazyRoute(() => import('./routes/how-it-works')) },
       {
         element: <DataLayout />,
         children: [
@@ -80,7 +81,7 @@ export const router = createBrowserRouter([
           { path: '/aerodynamics/lap-map', element: lazyRoute(() => import('./routes/aerodynamics/lap-map')) },
 
           // Race Craft
-          { path: '/race-craft', element: <Stub title="Race Craft" /> },
+          { path: '/race-craft', element: lazyRoute(() => import('./routes/race-craft/index')) },
           { path: '/race-craft/overtakes', element: lazyRoute(() => import('./routes/race-craft/overtakes')) },
           { path: '/race-craft/stewarding', element: lazyRoute(() => import('./routes/race-craft/stewarding')) },
           { path: '/race-craft/drs', element: lazyRoute(() => import('./routes/race-craft/drs')) },

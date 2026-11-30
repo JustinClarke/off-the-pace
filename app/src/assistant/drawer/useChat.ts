@@ -2,14 +2,14 @@
 // JSON reply per round (no streaming), so the drawer shows step progress, then the checked answer.
 // Failures map to a small set of kinds the drawer words in plain language; none of them touches the rest of the app.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Card } from '../cards/card.types'
 import type { HistoryTurn } from '../core/budget'
-import { ask, type AskResult } from '../core/loop'
+import { ask, nextHistory, type AnswerGrounding, type AskResult } from '../core/loop'
 import { createWorkerClient, EndpointError } from '../core/modelClient'
 import type { PageContext } from '../core/preload'
 import type { ModelClient, ModelReply, ModelRequest, ToolCall, ToolResult } from '../core/types'
 import type { Dispatcher } from '../core/dispatcher'
 import type { DrawerRuntime } from './runtime'
+import type { EntityRow } from '../listValues'
 
 export type ChatErrorKind = 'network' | 'paused' | 'limit' | 'rounds' | 'updated' | 'abuse' | 'upstream' | 'data' | 'unconfigured'
 
@@ -48,14 +48,14 @@ export interface Turn {
   /** Step progress while pending ("Looking up cards ..."), newest last. */
   steps: string[]
   result?: AskResult
-  /** Cards and results this question's grounding was run against (render time uses the same set). */
-  sources?: { cards: Card[]; results: unknown[]; texts: string[] }
+  /** What this answer was grounded against (render time uses the same set). */
+  sources?: AnswerGrounding & { entities: readonly EntityRow[] }
   error?: { kind: ChatErrorKind; text: string }
 }
 
 const TOOL_STEP: Record<string, string> = {
-  get_fact_cards: 'Looking up cards',
-  query_data: 'Running a bounded query',
+  get_fact_cards: 'Looking up the data',
+  query_data: 'Counting from the data',
   list_values: 'Looking up names',
   compare_lap_times: 'Comparing lap times',
   make_chart: 'Drawing a chart',
@@ -125,19 +125,8 @@ export function useChat(o: UseChatOptions) {
       }
       const result = await ask(q, rt.loopDeps(model, watched), { page: opts.getPage?.() ?? null, history: history.current })
       step('Checking the numbers...')
-      const cards = new Map<string, Card>()
-      for (const id of result.onScreenIds) {
-        const c = rt.store.byId(id)
-        if (c) cards.set(c.id, c)
-      }
-      for (const c of dispatcher.session.cards.values()) cards.set(c.id, c)
-      history.current = [...history.current, { question: q, answer: result.answer }].slice(-2)
-      patch(id, (t) => ({
-        ...t,
-        status: 'done',
-        result,
-        sources: { cards: [...cards.values()], results: result.visibleResults, texts: [q] },
-      }))
+      history.current = nextHistory(history.current, q, result)
+      patch(id, (t) => ({ ...t, status: 'done', result, sources: { ...result.sources, entities: rt.entities } }))
     } catch (e) {
       const kind = (e as { kind?: ChatErrorKind }).kind ?? classifyError(e)
       patch(id, (t) => ({ ...t, status: 'error', error: { kind, text: ERROR_TEXT[kind] } }))

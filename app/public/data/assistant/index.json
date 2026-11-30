@@ -1,11 +1,11 @@
 {
  "card_schema": "1",
  "versions": {
-  "data_version": "aeb04af5248296b9",
+  "data_version": "ee4a05bc6dd805b2",
   "label_version": "v16",
   "model_version": null,
   "card_schema": "1",
-  "registry": "9122b2bd177ce45fea50617d72e8857f867f5f9c3c10e9eb95272ec0eb499736"
+  "registry": "a528387b4eba0928a880b740805ec1a9eac81e5d361c85382da5e4ee5e54010c"
  },
  "classes_live": [
   "T"
@@ -184,6 +184,14 @@
    "refused": 0
   },
   {
+   "kind": "race.fastest_lap",
+   "class": "T",
+   "held": 0,
+   "params": 173,
+   "active": 172,
+   "refused": 1
+  },
+  {
    "kind": "race.result",
    "class": "T",
    "held": 0,
@@ -197,6 +205,14 @@
    "held": 0,
    "params": 173,
    "active": 3458,
+   "refused": 0
+  },
+  {
+   "kind": "race.winner",
+   "class": "T",
+   "held": 0,
+   "params": 173,
+   "active": 173,
    "refused": 0
   },
   {
@@ -272,5 +288,5 @@
    "refused": 0
   }
  ],
- "cards": 64296
+ "cards": 64641
 }

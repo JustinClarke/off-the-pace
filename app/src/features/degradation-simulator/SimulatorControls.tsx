@@ -138,7 +138,9 @@ export default function SimulatorControls({
       .filter(s => s.race_id === selectedRaceId && s.driver_id === selectedDriverId)
       .map(s => ({
         value: s.stint_id,
-        label: `Stint ${s.stint_number} · ${s.compound} · ${s.stint_length} laps`,
+        label: `Stint ${s.stint_number} · ${s.compound ?? 'tyre not recorded'} · ${s.stint_length} laps`,
+        // The model needs the tyre; standing in another compound's figures would invent one.
+        disabled: s.compound === null,
       }))
   }, [stintOptions, selectedRaceId, selectedDriverId])
 
@@ -158,7 +160,7 @@ export default function SimulatorControls({
     onSelectStint(null)
     // Auto-select if only one stint for this driver
     const options = stintOptions.filter(s => s.race_id === selectedRaceId && s.driver_id === driverId)
-    if (options.length === 1) onSelectStint(options[0].stint_id)
+    if (options.length === 1 && options[0].compound !== null) onSelectStint(options[0].stint_id)
   }
 
   const handleStintChange = (stintId: string) => {
@@ -268,9 +270,14 @@ export default function SimulatorControls({
           >
             <option value="">Stint…</option>
             {stintNumberOptions.map(o => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
             ))}
           </select>
+          {stintNumberOptions.some(o => o.disabled) && (
+            <p className="text-[11px] leading-snug text-muted/70">
+              A stint with no recorded tyre cannot be replayed.
+            </p>
+          )}
 
           {loadedStint ? (
             <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-white/[0.02] p-3">

@@ -82,3 +82,42 @@ describe('findUngroundedNumbers', () => {
     expect(findUngroundedNumbers('It is worth 0.4 s.', { cards: [held] }).map((b) => b.text)).toEqual(['0.4'])
   })
 })
+
+
+describe('lap times m:ss.sss are one number', () => {
+  const lap = { id: 'race.fastest_lap:2024_1', metric: 'fastest_valid_lap_time_s', value: 92.608, n: 1005, display: 'VER, 1:32.608 on lap 39 (fastest valid timed lap; deleted laps are not counted)' }
+  it('extracts "1:32.608" and "1 : 32.608" as 92.608 with the whole text', () => {
+    for (const t of ['1:32.608', '1 : 32.608', '1\u202f:\u202f32.608']) {
+      const n = extractAnswerNumbers(`The lap (${t}) came on lap 39.`)
+      expect(n.map((x) => x.text)).toEqual([t, '39'])
+      expect(n[0]).toMatchObject({ value: 92.608, decimals: 3 })
+    }
+  })
+  it('is grounded by the card value in seconds, at the precision written', () => {
+    expect(findUngroundedNumbers('Set a 1:32.608 on lap 39.', { cards: [lap] })).toEqual([])
+    expect(findUngroundedNumbers('Set a (1 : 32.608) on lap 39.', { cards: [lap] })).toEqual([])
+    expect(findUngroundedNumbers('Set a 1:32.61.', { cards: [lap] })).toEqual([])
+  })
+  it('a wrong lap time is one struck number, not two', () => {
+    expect(findUngroundedNumbers('Set a 1:32.708.', { cards: [lap] }).map((b) => b.text)).toEqual(['1:32.708'])
+    expect(findUngroundedNumbers('Set a 1 : 33.608 on lap 39.', { cards: [lap] }).map((b) => b.text)).toEqual(['1 : 33.608'])
+  })
+  it('is grounded by a m:ss.sss in a card display when the value is absent', () => {
+    expect(findUngroundedNumbers('It took 1:32.608.', { cards: [{ id: 'x:1', metric: 'm', display: 'VER, 1:32.608 on lap 39' }] })).toEqual([])
+  })
+  it('a clock time or ratio without a fraction is left as before', () => {
+    expect(extractAnswerNumbers('At 10:30 local, 3:1.').map((x) => x.text)).toEqual(['10', '30', '3', '1'])
+  })
+  it('does not swallow a card id or a lap-time-like decimal after a letter', () => {
+    expect(extractAnswerNumbers('race.fastest_lap:2024_1 and v1:32.608').map((x) => x.text)).toEqual(['32.608'])
+  })
+})
+
+describe('a percent sign written apart from its number', () => {
+  it.each(['57 %', '57\u00a0%', '57\u202f%', '56.6 %'])('%s is the same figure', (text) => {
+    expect(findUngroundedNumbers(`It happens in ${text} of races.`, { results: [{ value: 0.566474 }] })).toEqual([])
+  })
+  it('a wrong figure is still flagged', () => {
+    expect(findUngroundedNumbers('It happens in 70 % of races.', { results: [{ value: 0.566474 }] }).map((u) => u.text)).toEqual(['70'])
+  })
+})

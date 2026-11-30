@@ -1,76 +1,70 @@
-// AX-14: one number in an answer that a card backs. The number is a link to the page that explains it (the
-// card's page.route and params through routeParams/navigate v2: the model never writes a URL). An info button
-// (and hover and focus) shows the details panel the AnswerView renders under the paragraph.
-// Label rendering: measured/computed plain; modelled/experimental hatched with the word; a number that came from
-// a query result is tagged "plain count/average".
-import { Link } from 'react-router-dom'
+// AX-14: one number in an answer that a card or a query result backs. It reads as part of the sentence: a plain
+// inline span (not a box), so it wraps with the text and keeps its unit, with a small mark saying what kind of number
+// it is: a dot for measured, "calc." or "est." otherwise. Estimates are also hatched. Tap, click, Enter or Space
+// opens the source panel the AnswerView renders under the paragraph; the panel holds the link to the page that
+// explains the number (the card's page.route and params through routeParams: the model never writes a URL).
+import type { KeyboardEvent } from 'react'
 import type { Card } from '../cards/card.types'
+import { labelWord, type Mark } from './cardWords'
 
 export type ChipSource = { kind: 'card'; card: Card; href: string | null } | { kind: 'result' }
 
-export const MODELLED_NOTE = 'Modelled: an estimate from a model, not a direct measurement. The page shows how it is built.'
-export const RESULT_NOTE = 'Plain count/average computed from published data. It is not a fact card, a rating or a model output.'
+const HATCH = 'repeating-linear-gradient(135deg, rgba(14,165,233,0.16) 0 4px, transparent 4px 8px)'
 
-const HATCH = 'repeating-linear-gradient(135deg, rgba(148,163,184,0.28) 0 4px, transparent 4px 8px)'
-
-export function labelWord(card: Card): string {
-  return card.label
+export function markOf(source: ChipSource): Mark {
+  return source.kind === 'result' ? 'calculated' : labelWord(source.card)
 }
 
-export function isHatched(card: Card): boolean {
-  return card.label === 'modelled' || card.label === 'experimental'
+/** The small mark after a number. Shape or word, never colour alone. */
+export function MarkSign({ mark }: { mark: Mark }) {
+  if (mark === 'measured') return <span aria-hidden="true" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-600 align-super dark:bg-emerald-400" />
+  return (
+    <span
+      aria-hidden="true"
+      className={`ml-0.5 align-super text-[10px] font-medium leading-none ${mark === 'estimate' ? 'text-sky-700 dark:text-sky-300' : 'text-muted'}`}
+    >
+      {mark === 'estimate' ? 'est.' : 'calc.'}
+    </span>
+  )
 }
 
 interface Props {
   text: string
+  /** The unit written straight after the number ("%", " s", "-lap"): kept on the same line. */
+  tail?: string
   source: ChipSource
+  /** The card is for a different race than the question asked about. */
+  otherRace?: boolean
   active: boolean
-  onActivate(): void
-  onDeactivate(): void
   onToggle(): void
-  onNavigate?(): void
 }
 
-export default function NumberChip({ text, source, active, onActivate, onDeactivate, onToggle, onNavigate }: Props) {
-  const card = source.kind === 'card' ? source.card : null
-  const hatched = card ? isHatched(card) : false
-  const style = hatched ? { backgroundImage: HATCH } : undefined
-  const tag = card ? (hatched ? card.label : null) : 'plain count/average'
-  const base = 'inline-flex items-baseline gap-1 rounded border border-border px-1 font-mono text-[0.95em] align-baseline'
-  const body = (
-    <>
-      {text}
-      {tag ? <span className="font-sans text-[0.7em] uppercase tracking-wide text-muted">{tag}</span> : null}
-    </>
-  )
+export default function NumberChip({ text, tail = '', source, otherRace, active, onToggle }: Props) {
+  const mark = markOf(source)
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    onToggle()
+  }
   return (
-    <span className="inline-flex items-baseline" onMouseEnter={onActivate} onMouseLeave={onDeactivate}>
-      {source.kind === 'card' && source.href ? (
-        <Link
-          to={source.href}
-          className={`${base} text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2`}
-          style={style}
-          onFocus={onActivate}
-          onBlur={onDeactivate}
-          onClick={onNavigate}
-          aria-label={`${text}, ${card ? card.label : ''}, open the page that explains it`}
-        >
-          {body}
-        </Link>
-      ) : (
-        <span className={base} style={style} tabIndex={0} onFocus={onActivate} onBlur={onDeactivate}>
-          {body}
-        </span>
-      )}
-      <button
-        type="button"
-        className="ml-0.5 min-h-6 min-w-6 rounded text-xs text-muted hover:text-accent focus-visible:outline focus-visible:outline-2"
-        aria-label={`Details for ${text}`}
-        aria-expanded={active}
-        onClick={onToggle}
-      >
-        i
-      </button>
+    <span
+      role="button"
+      tabIndex={0}
+      data-testid="number-chip"
+      data-mark={mark}
+      aria-expanded={active}
+      aria-label={`${text}${tail}, ${mark}${otherRace ? ', from a different race' : ''}. Show source`}
+      onClick={onToggle}
+      onKeyDown={onKeyDown}
+      style={mark === 'estimate' ? { backgroundImage: HATCH } : undefined}
+      className={`cursor-pointer whitespace-nowrap rounded-sm px-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 ${active ? 'bg-[rgb(var(--color-text)/0.1)]' : 'hover:bg-[rgb(var(--color-text)/0.07)]'}`}
+    >
+      <span className={`font-semibold tabular-nums underline decoration-dotted decoration-1 underline-offset-4 ${otherRace ? 'decoration-amber-600 dark:decoration-amber-400' : 'decoration-[rgb(var(--color-text-muted))]'}`}>
+        {text}
+      </span>
+      {tail}
+      <MarkSign mark={mark} />
+      {otherRace ? <span aria-hidden="true" className="ml-0.5 align-super text-[10px] font-medium leading-none text-amber-800 dark:text-amber-300">other race</span> : null}
     </span>
   )
 }

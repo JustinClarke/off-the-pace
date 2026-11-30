@@ -149,6 +149,7 @@ export async function createNodeRuntime(o: NodeRuntimeOptions): Promise<NodeRunt
       system: o.system,
       toolsJson: JSON.stringify(o.tools),
       specs: o.specs,
+      entities,
     }),
     close: () => adapter.close(),
   }

@@ -6,7 +6,7 @@ export interface TeamAverageRow {
   constructor_id: string
   drivers_n: number
   laps_n: number
-  /** Mean of the team's per-race car component (s) over MEASURED laps only (constructor_pace_is_filled = FALSE). NULL when no lap is measured. */
+  /** Mean of the team's per-race car component (s) over MEASURED laps only (CAR_TERM_MEASURED). NULL when no lap is measured. */
   avg_car_component_s: number | null
   /** Laps behind the car average (measured car term). 0 = unavailable. */
   constructor_measured_laps_n: number
@@ -19,6 +19,11 @@ export interface TeamAverageRow {
   /** Mean of the team's per-race driver-skill residual (s). NULL when unmeasured. */
   avg_driver_skill_residual_s: number | null
 }
+
+// A measured car term carries its confidence bounds; the 0.0 fill has none. This marks the same laps as the
+// warehouse flag constructor_pace_is_filled (both come from the structural-pace row) and, unlike the flag, is a column
+// of every published fct_lap_residuals export.
+export const CAR_TERM_MEASURED = 'constructor_component_ci_low_s IS NOT NULL'
 
 // Each constructor is averaged within each race first (constructor_component_s is one value per
 // race and constructor), then across the season's races with equal weight per race. The car term
@@ -38,9 +43,9 @@ export const queryTeamAverages = registerQuery<{ season: number }, TeamAverageRo
           constructor_id,
           race_id,
           COUNT(*)                          AS laps_n,
-          AVG(CASE WHEN NOT constructor_pace_is_filled THEN constructor_component_s END) AS car_component_s,
-          COUNT(CASE WHEN NOT constructor_pace_is_filled THEN 1 END) AS measured_laps_n,
-          COUNT(CASE WHEN constructor_pace_is_filled THEN 1 END)     AS filled_laps_n,
+          AVG(CASE WHEN ${CAR_TERM_MEASURED} THEN constructor_component_s END) AS car_component_s,
+          COUNT(CASE WHEN ${CAR_TERM_MEASURED} THEN 1 END)           AS measured_laps_n,
+          COUNT(CASE WHEN NOT (${CAR_TERM_MEASURED}) THEN 1 END)     AS filled_laps_n,
           AVG(CASE WHEN pace_delta_s IS NOT NULL THEN dirty_air_tax_s END) AS dirty_air_tax_s,
           COUNT(CASE WHEN pace_delta_s IS NOT NULL THEN dirty_air_tax_s END) AS n_dirty_air_laps,
           AVG(driver_skill_residual_s)      AS driver_skill_residual_s

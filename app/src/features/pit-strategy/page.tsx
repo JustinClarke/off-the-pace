@@ -1,15 +1,20 @@
 import { useProvenance } from '../../data/provenance'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import PitStrategyGanttChart from './PitStrategyGanttChart'
+import { useIsFan } from '../../ui/fan'
+import PitStrategyFanView from './FanView'
 import { methodologyContent, methodologyHref } from './methodology'
 import { useQuery } from '../../data/hooks/useQuery'
 import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
 import { transform, toCsvRows } from './transform'
+import { TryChips } from '../shared/tryChips'
+import { latestOption, pickChips } from '../shared/tryOptions'
 import './queries'
 import type { PitGanttRow, RaceSummaryRow } from './queries'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 function Select({
   label,
@@ -46,24 +51,21 @@ function Select({
 
 export default function PitStrategyPage() {
   const prov = useProvenance()
+  const fan = useIsFan()
   const { season } = useFilters()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const raceId = searchParams.get('race_id') ?? ''
+  const urlRaceId = searchParams.get('race_id') ?? ''
 
   const setParam = (key: string, value: string) =>
     setSearchParams(p => { value ? p.set(key, value) : p.delete(key); return p }, { replace: true })
 
-  // Clear 'race_id' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race_id'); return p }, { replace: true })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams, 'race_id')
 
   const { raceOptions, isLoading: optsLoading } = useRaceOptions(season)
+  // An explicit ?race_id wins; otherwise open on the season's most recent race (not written to the URL).
+  const raceId = urlRaceId || latestOption(raceOptions)
+  const chips = useMemo(() => pickChips(raceOptions, 3, String(season)), [raceOptions, season])
 
   const ready = Boolean(raceId)
 
@@ -81,7 +83,8 @@ export default function PitStrategyPage() {
 
   const result = useMemo(() => {
     if (!ganttRows?.length) return null
-    const totalLaps = summaryRows?.[0]?.total_laps ?? 70
+    // No recorded race length (no valid lap): the axis then ends at the last stint, not at a made-up lap count.
+    const totalLaps = summaryRows?.[0]?.total_laps ?? 0
     return transform(ganttRows, totalLaps)
   }, [ganttRows, summaryRows])
 
@@ -114,10 +117,27 @@ export default function PitStrategyPage() {
       }}
       csvRows={result ? toCsvRows(result) : undefined}
       csvFilename={csvFilename}
-      isLoading={ganttLoading && ready}
+      isLoading={(ganttLoading && ready) || (fan && !ready && optsLoading)}
       error={error}
       isEmpty={ready && result?.stints.length === 0}
+      fanEmptyHint="We have no tyre record for this race yet. Try another one."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>Each bar is one set of tyres: the longer the bar, the longer the driver stayed on that set.</p>
+          <p>
+            A red outline means the model thinks the driver stayed out past the best moment to stop, on tyres past their best.
+            That can cost several seconds a lap over many laps. A dashed line marks where tyre grip is estimated to start
+            falling away sharply.
+          </p>
+          <p>
+            Built from each driver's recorded tyre runs and lap numbers. The suggested stop lap is the one the model says gives
+            the lowest total race time, allowing for tyre wear and the threat of a rival stopping first. These judgements are
+            estimates.
+          </p>
+        </div>
+      }
     >
+      <TryChips chips={chips} value={raceId} onSelect={v => setParam('race_id', v)} />
       <div className="flex flex-wrap gap-4 mb-6">
         <Select
           label="Race"
@@ -128,10 +148,14 @@ export default function PitStrategyPage() {
         />
       </div>
 
-      {!ready && (
+      {!ready && !fan && (
         <p className="text-sm text-muted py-6">Select a race above to see the strategy Gantt.</p>
       )}
-      {result && <PitStrategyGanttChart result={result} />}
+      {!ready && fan && (
+        <p className="text-[15px] text-muted">There are no races to show for this season yet.</p>
+      )}
+      {result && fan && <PitStrategyFanView result={result} raceId={raceId} />}
+      {result && !fan && <PitStrategyGanttChart result={result} />}
     </FeaturePage>
   )
 }

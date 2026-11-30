@@ -1,5 +1,5 @@
 import { useProvenance } from '../../data/provenance'
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FeaturePage from '../../ui/layout/FeaturePage'
 import { RankedTable } from '../../ui/charts'
@@ -10,8 +10,11 @@ import { useFilters } from '../../state/FilterContext'
 import { useRaceOptions } from '../shared/useRaceOptions'
 import { transform, toCsvRows } from './transform'
 import './queries'
+import { FanEmpty, fanDefaultRace, useIsFan } from '../../ui/fan'
+import SectorFanView from './FanView'
 import type { SectorRow } from './queries'
 import type { SectorDriverResult } from './transform'
+import { useDropStaleRace } from '../shared/useDropStaleRace'
 
 function deltaClass(v: unknown): string | undefined {
   const n = v as number
@@ -67,28 +70,28 @@ export default function SectorDecompositionPage() {
   const raceId = searchParams.get('race') ?? ''
   const [activeTab, setActiveTab] = useState<SectorTab>('S1')
 
-  // Clear 'race' when the season changes, not on mount, so a deep link survives load (AX-03)
-  const prevSeason = useRef(season)
-  useEffect(() => {
-    if (prevSeason.current === season) return
-    prevSeason.current = season
-    setSearchParams(p => { p.delete('race'); return p }, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season])
+  useDropStaleRace(season, setSearchParams)
 
   const { raceOptions, isLoading: racesLoading } = useRaceOptions(season)
 
+  // Fan view opens on the season's latest race; Engineer view keeps the explicit choice. Never written to the URL.
+  const fan = useIsFan()
+  const effectiveRace = fanDefaultRace(raceId, raceOptions, fan)
+  const [fanDriver, setFanDriver] = useState('')
+
   const { data, isLoading, error } = useQuery<SectorRow[]>(
     'sector-decomposition.race',
-    { season, raceId: raceId || '' }
+    { season, raceId: effectiveRace || '' }
   )
 
-  const result = data && raceId ? transform(data) : null
-  const circuitLabel = raceId
-    ? raceOptions.find(r => r.value === raceId)?.label ?? raceId
+  const result = data && effectiveRace ? transform(data) : null
+  const circuitLabel = effectiveRace
+    ? raceOptions.find(r => r.value === effectiveRace)?.label ?? effectiveRace
     : null
 
   const sectorRows = result?.[activeTab.toLowerCase() as 's1' | 's2' | 's3'] ?? []
+  // The query returns no rows for a race with no published sector file.
+  const noSectorData = Boolean(effectiveRace) && !isLoading && data?.length === 0
 
   return (
     <FeaturePage
@@ -101,7 +104,7 @@ export default function SectorDecompositionPage() {
         },
         {
           label: 'Why It Matters',
-          content: 'A driver might be losing overall pace in S1 (braking zones) while gaining in S2 (high-speed corners) a pattern invisible in lap-level averages. Sector decomposition reveals where the time is being made or lost and whether the car or the driver is responsible.',
+          content: 'A driver might be losing overall pace in S1 (braking zones) while gaining in S2 (high-speed corners) a pattern invisible in lap-level averages. Sector decomposition estimates where the time is being made or lost and whether the car or the driver is more likely responsible.',
         },
         {
           label: "How It's Calculated",
@@ -111,16 +114,25 @@ export default function SectorDecompositionPage() {
       methodology={methodologyContent}
       methodologyHref={methodologyHref}
       provenance={{ dataWindow: prov.dataWindow, dataVersion: prov.dataVersion, labelVersion: prov.labelVersion }}
-      csvRows={data && raceId ? toCsvRows(data) : undefined}
-      csvFilename={`sector-decomposition-${raceId || season}.csv`}
-      isLoading={isLoading}
+      csvRows={data && effectiveRace ? toCsvRows(data) : undefined}
+      csvFilename={`sector-decomposition-${effectiveRace || season}.csv`}
+      isLoading={isLoading || (fan && racesLoading)}
       error={error}
-      isEmpty={!isLoading && !!raceId && result !== null && sectorRows.length === 0}
+      // Engineer view keeps the race picker on screen and says so below it.
+      isEmpty={fan && noSectorData}
+      fanEmptyHint="There is no sector timing for this race. Pick another race."
+      fanNotes={
+        <div className="flex flex-col gap-2">
+          <p>How fast each driver was in each of the three timed sectors of the lap, against the field's typical time around the same laps. Minus or "faster" is good.</p>
+          <p>A driver can lose time in one sector and win it back in another, which a whole-lap average hides.</p>
+          <p>The split of each sector into car-and-conditions and driver parts is a model estimate, made by sharing each lap's figures out by sector time. It suggests, but cannot show, whether the car or the driver is behind a gap.</p>
+        </div>
+      }
     >
       <div className="flex flex-col gap-1 mb-6">
         <label className="text-xs font-medium text-muted uppercase tracking-wider">Race</label>
         <select
-          value={raceId}
+          value={effectiveRace}
           onChange={e =>
             setSearchParams(p => {
               e.target.value ? p.set('race', e.target.value) : p.delete('race')
@@ -139,11 +151,27 @@ export default function SectorDecompositionPage() {
         </select>
       </div>
 
-      {!raceId && (
+      {!fan && !raceId && (
         <p className="text-sm text-muted py-8 text-center">Select a race to view sector-level decomposition.</p>
       )}
 
-      {result && raceId && (
+      {fan && !result && <FanEmpty hint="Pick another race from the list above." />}
+      {result && fan && (
+        <SectorFanView
+          result={result}
+          circuit={`${circuitLabel}, ${season}`}
+          picked={fanDriver}
+          onDriver={setFanDriver}
+          tab={activeTab}
+          onTab={setActiveTab}
+        />
+      )}
+      {!fan && noSectorData && raceId && (
+        <p className="text-sm text-muted py-8 text-center">
+          No sector timing is published for this race. Pick another race.
+        </p>
+      )}
+      {result && !fan && raceId && !noSectorData && (
         <div className="flex flex-col gap-4">
           {circuitLabel && (
             <p className="text-xs text-muted uppercase tracking-wider font-mono">

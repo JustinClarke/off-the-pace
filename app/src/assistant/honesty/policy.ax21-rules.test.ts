@@ -13,6 +13,8 @@ describe('AX-21 new rules', () => {
     for (const c of AX21_RULES) expect(codes.filter((x) => x === c), c).toHaveLength(1)
     expect(policy.rules.length).toBeGreaterThanOrEqual(31)
     expect(codes.indexOf('AIR_STATE_FILTER')).toBeLessThan(codes.indexOf('RATING_TRUST_LABEL'))
+    expect(codes.indexOf('TRAFFIC_IN_GAP')).toBe(codes.indexOf('AIR_STATE_FILTER') + 1)
+    expect(codes.indexOf('TRAFFIC_IN_GAP')).toBeLessThan(codes.indexOf('RATING_TRUST_LABEL'))
   })
 
   for (const code of AX21_RULES) {

@@ -16,7 +16,8 @@ export interface StintOption {
   season: number
   driver_id: string
   constructor_id: string
-  compound: string
+  /** NULL where the stint's tyre was not recorded; such a stint cannot be replayed. */
+  compound: string | null
   stint_length: number
   stint_number: number
 }

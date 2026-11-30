@@ -1,8 +1,7 @@
-// STATUS: done | Data layout triggers DuckDB init on mount; shows spinner while initialising; renders FilterBar above data routes.
+// STATUS: done | Data layout triggers DuckDB init on mount; shows spinner while initialising; the season picker lives in the TopBar (ui/layout/SeasonPicker).
 import { Outlet } from 'react-router-dom'
 import { useEffect } from 'react'
 import { getConnection } from '../data/duckdb/client'
-import FilterBar from '../ui/layout/FilterBar'
 import { useDatabaseStatus } from '../data/hooks/useDatabaseStatus'
 import Spinner from '../ui/feedback/Spinner'
 
@@ -23,9 +22,6 @@ export default function DataLayout() {
   }
 
   return (
-    <>
-      <FilterBar />
-      <Outlet />
-    </>
+    <Outlet />
   )
 }

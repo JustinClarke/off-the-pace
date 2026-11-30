@@ -14,8 +14,8 @@ export const methodologyContent = (
       </li>
       <li>
         <strong>Skill residual</strong>: the portion of the pace delta not explained by the
-        physics components (fuel load, tyres, ambient, constructor, dirty air). Isolates
-        driving contribution within that sector.
+        physics components (fuel load, tyres, ambient, constructor, dirty air). Estimates
+        the driving contribution within that sector.
       </li>
       <li>
         <strong>Total explained</strong>: the sum of the six physics components allocated to

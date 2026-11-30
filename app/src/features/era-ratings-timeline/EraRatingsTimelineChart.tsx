@@ -1,3 +1,4 @@
+import { FAVOURITE_COLOR } from '../../ui/favourite'
 import {
   ComposedChart,
   Line,
@@ -25,6 +26,8 @@ interface Props {
   colorOf: (driverId: string) => string
   /** Driver hovered in the career-span timeline; its line is emphasised here */
   emphasised?: string | null
+  /** True for the "your driver" line: drawn thicker with a gold halo */
+  isFavourite?: (driverId: string) => boolean
 }
 
 interface ChartRow {
@@ -32,7 +35,7 @@ interface ChartRow {
   [key: string]: number | undefined
 }
 
-export default function EraRatingsTimelineChart({ series, selected, showCIRibbons, seasonRange, colorOf, emphasised }: Props) {
+export default function EraRatingsTimelineChart({ series, selected, showCIRibbons, seasonRange, colorOf, emphasised, isFavourite }: Props) {
   const selectedSeries = series.filter(s => selected.includes(s.driver_id))
 
   // One row per season across the full dataset window, so the axis stays put
@@ -134,7 +137,8 @@ export default function EraRatingsTimelineChart({ series, selected, showCIRibbon
           // When a lane is hovered, fade everything except that driver.
           const isEmph = emphasised === s.driver_id
           const dimmed = emphasised != null && !isEmph
-          const baseWidth = s.isBridgeDriver ? 2.5 : 2
+          const fav = !!isFavourite?.(s.driver_id)
+          const baseWidth = (s.isBridgeDriver ? 2.5 : 2) + (fav ? 1.5 : 0)
           return [
             // CI ribbon: transparent base up to lo, then coloured delta
             showCIRibbons && (
@@ -161,6 +165,22 @@ export default function EraRatingsTimelineChart({ series, selected, showCIRibbon
                 legendType="none"
                 isAnimationActive={false}
                 connectNulls
+              />
+            ),
+            fav && (
+              <Line
+                key={`${s.driver_id}_fav`}
+                type="monotone"
+                dataKey={s.driver_id}
+                legendType="none"
+                stroke={FAVOURITE_COLOR}
+                strokeOpacity={dimmed ? 0.1 : 0.4}
+                strokeWidth={baseWidth + 6}
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+                connectNulls
+                tooltipType="none"
               />
             ),
             <Line

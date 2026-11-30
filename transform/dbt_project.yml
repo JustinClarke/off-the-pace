@@ -10,6 +10,15 @@ vars:
   # the same compound and their tyre ages differ by at most this many laps
   # (int_driver_race_paired_laps.pair_is_comparable).
   paired_lap_max_tyre_age_gap: 2
+  # Race teammate-gap traffic sensitivity (int_driver_race_paired_lap_traffic,
+  # mart_race_driver_summary; 2026-11-28 traffic diagnostics). A valid X/Y lap
+  # is 'clear' below this share of measured time within 1 s of the car ahead
+  # and 'in_traffic' at or above the second; the band between is 'other'.
+  paired_traffic_clear_max_share: 0.10
+  paired_traffic_min_share: 0.25
+  # gap_evidence = 'close' when the 95% CI includes 0 and stays within this
+  # many seconds per lap either way.
+  teammate_gap_close_halfspan_s: 0.20
   # G2: seasons whose laps may enter the power-law fit inputs
   # (int_cell_power_law_fit, int_stint_power_law_fit, fct_power_law_training;
   # int_power_law_lap keeps every season and flags in_power_law_fit_seasons).

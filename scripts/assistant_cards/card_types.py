@@ -74,6 +74,8 @@ class CardPolicyFields(TypedDict, total=False):
     shared_input_group: Optional[str]
     coverage_reason: Optional[str]
     teammate_id: Optional[str]
+    gap_evidence: Optional[str]
+    tyre_adjusted: Optional[bool]
 
 
 class Card(TypedDict):

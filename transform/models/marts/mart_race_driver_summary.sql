@@ -36,6 +36,40 @@
 -- counts them). fct_lap_residuals writes 0.0 on laps with no such row, and a
 -- 0.0 there is not clean air, so those laps are left out; the mean is NULL
 -- with dirty_air_unavailable_reason = NO_MEASURED_LAPS when none is measured.
+-- CI assumption (2026-11-28 calibration): the order-statistic CI treats the
+-- paired laps as independent draws. They are not (lag-1 autocorrelation of
+-- the gaps within a stint ~0.24). On a split-race check (alternate 10-lap
+-- blocks, so both halves span the same race phases) the CI covered ~91% for a
+-- nominal 95% (91.7% on 2018-2022, 90.7% on held-out 2023+). Stint-block and
+-- moving-block bootstraps and effective-n corrections were not better
+-- calibrated (they over-covered at ~+30-50% width), so this CI is kept and
+-- disclosed as nominal 95%, ~91% tested. It misses phase-to-phase change in a
+-- race: a first-half gap matched the second half within its stated
+-- uncertainty only ~65% of the time.
+-- Traffic sensitivity (2026-11-28; int_driver_race_paired_lap_traffic, X/Y
+-- measurement, no dirty-air price). Traffic is NOT a filter: rating_s keeps
+-- every clean pair. Below: sensitivity to measured proximity imbalance (an
+-- association, not a cause). Class TRAFFIC (Q5); card reads caveat only:
+--   n_pairs_traffic_unknown        rated pairs where either driver's traffic
+--                                  state is unknown (never read as clear)
+--   n_own_traffic_teammate_clear / n_own_clear_teammate_traffic
+--                                  rated pairs where exactly one of the two
+--                                  was < 1 s behind or beside a car, other clear
+--   gap_excl_traffic_discordant_s  median of the rated pairs minus those
+--                                  discordant pairs; NULL under 6 such pairs.
+--                                  A sensitivity value, not a better rating.
+--   traffic_sensitivity  unmeasured: more than half the pairs have unknown
+--                        traffic; not_robust: fewer than 6 non-discordant
+--                        pairs, or that median leaves the CI, or it flips the
+--                        sign with both |values| >= 0.05 s; robust otherwise.
+--                        NULL with no paired rows.
+--   gap_evidence         insufficient (n < 6, no CI), thin (6 <= n < 12),
+--                        gap (CI excludes 0), close (CI includes 0 and stays
+--                        within var('teammate_gap_close_halfspan_s') = 0.20 s
+--                        either way), uncertain (CI includes 0, wider).
+-- For a two-driver car both drivers get the same traffic_sensitivity and
+-- gap_evidence, mirrored counts and a negated gap_excl_traffic_discordant_s
+-- (assert_mart_race_traffic_sensitivity).
 {{ config(materialized='table') }}
 
 WITH laps AS (
@@ -131,6 +165,32 @@ paired_ci AS (
     FROM paired AS p
     INNER JOIN ci_rank AS cr ON p.n = cr.n
     GROUP BY p.race_id, p.driver_id
+),
+
+-- 2026-11-28: traffic exposure of the same paired rows (X/Y measurement only;
+-- see int_driver_race_paired_lap_traffic). Sensitivity, never a filter on
+-- rating_s or its CI.
+traffic AS (
+    SELECT
+        race_id,
+        driver_id,
+        COUNT(*) FILTER (WHERE pair_traffic_unknown) AS n_pairs_traffic_unknown,
+        COUNT(*) FILTER (
+            WHERE own_traffic_state = 'in_traffic'
+            AND teammate_traffic_state = 'clear'
+        ) AS n_own_traffic_teammate_clear,
+        COUNT(*) FILTER (
+            WHERE own_traffic_state = 'clear'
+            AND teammate_traffic_state = 'in_traffic'
+        ) AS n_own_clear_teammate_traffic,
+        COUNT(*) FILTER (WHERE pair_traffic_discordant IS DISTINCT FROM TRUE)
+            AS n_pairs_excl_traffic_discordant,
+        MEDIAN(adjusted_paired_delta_s) FILTER (
+            WHERE pair_traffic_discordant IS DISTINCT FROM TRUE
+        ) AS median_excl_traffic_discordant_s
+    FROM {{ ref('int_driver_race_paired_lap_traffic') }}
+    WHERE adjusted_paired_delta_s IS NOT NULL
+    GROUP BY race_id, driver_id
 ),
 
 ratings AS (
@@ -244,8 +304,55 @@ SELECT
     COALESCE(dair.n_dirty_air_measured_laps, 0) AS n_dirty_air_measured_laps,
     CASE
         WHEN dair.mean_dirty_air_tax_s IS NULL THEN 'NO_MEASURED_LAPS'
-    END AS dirty_air_unavailable_reason
+    END AS dirty_air_unavailable_reason,
+    -- 2026-11-28 (see header): traffic sensitivity and evidence class.
+    COALESCE(tr.n_pairs_traffic_unknown, 0) AS n_pairs_traffic_unknown,
+    COALESCE(tr.n_own_traffic_teammate_clear, 0)
+        AS n_own_traffic_teammate_clear,
+    COALESCE(tr.n_own_clear_teammate_traffic, 0)
+        AS n_own_clear_teammate_traffic,
+    CASE
+        WHEN tr.n_pairs_excl_traffic_discordant >= 6
+            THEN tr.median_excl_traffic_discordant_s
+    END AS gap_excl_traffic_discordant_s,
+    CASE
+        WHEN pc.paired_lap_count IS NULL THEN NULL
+        WHEN
+            COALESCE(tr.n_pairs_traffic_unknown, pc.paired_lap_count)
+            > 0.5 * pc.paired_lap_count
+            THEN 'unmeasured'
+        WHEN COALESCE(tr.n_pairs_excl_traffic_discordant, 0) < 6
+            THEN 'not_robust'
+        WHEN
+            pc.ci_low IS NOT NULL
+            AND (
+                tr.median_excl_traffic_discordant_s < pc.ci_low
+                OR tr.median_excl_traffic_discordant_s > pc.ci_high
+            )
+            THEN 'not_robust'
+        WHEN
+            SIGN(tr.median_excl_traffic_discordant_s) <> SIGN(k.rating_s)
+            AND ABS(k.rating_s) >= 0.05
+            AND ABS(tr.median_excl_traffic_discordant_s) >= 0.05
+            THEN 'not_robust'
+        ELSE 'robust'
+    END AS traffic_sensitivity,
+    CASE
+        WHEN
+            pc.paired_lap_count IS NULL OR pc.paired_lap_count < 6
+            OR pc.ci_low IS NULL
+            THEN 'insufficient'
+        WHEN pc.paired_lap_count < 12 THEN 'thin'
+        WHEN pc.ci_low > 0 OR pc.ci_high < 0 THEN 'gap'
+        WHEN
+            GREATEST(ABS(pc.ci_low), ABS(pc.ci_high))
+            <= {{ var('teammate_gap_close_halfspan_s') }}
+            THEN 'close'
+        ELSE 'uncertain'
+    END AS gap_evidence
 FROM counted AS k
+LEFT JOIN traffic AS tr
+    ON k.race_id = tr.race_id AND k.driver_id = tr.driver_id
 LEFT JOIN clean AS c ON k.race_id = c.race_id AND k.driver_id = c.driver_id
 LEFT JOIN dirty_air AS dair
     ON k.race_id = dair.race_id AND k.driver_id = dair.driver_id

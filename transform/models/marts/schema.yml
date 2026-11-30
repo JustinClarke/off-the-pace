@@ -3165,8 +3165,56 @@ models:
           - accepted_values:
               arguments:
                 values: ['NO_MEASURED_LAPS']
+      - name: n_pairs_traffic_unknown
+        description: >
+          Rated paired laps where either driver's traffic state is unknown (no X/Y row, validity
+          class unknown, or no measured time). Never read as clear. 0 when none; never NULL.
+        tests:
+          - not_null
+      - name: n_own_traffic_teammate_clear
+        description: >
+          Rated paired laps where this driver was in traffic (< 1 s behind a car, or side by side)
+          and the teammate was clear. 0 when none; never NULL. X/Y measurement only
+          (int_driver_race_paired_lap_traffic). Lineage class TRAFFIC (Q5): not read by any card.
+        tests:
+          - not_null
+      - name: n_own_clear_teammate_traffic
+        description: >
+          Rated paired laps where this driver was clear and the teammate was in traffic. 0 when
+          none; never NULL.
+        tests:
+          - not_null
+      - name: gap_excl_traffic_discordant_s
+        description: >
+          Sensitivity value: median of the rated paired gaps minus the laps where exactly one of
+          the two was in traffic. NULL when fewer than 6 such pairs remain. Not a better rating
+          and not an answer; it only feeds traffic_sensitivity.
+      - name: traffic_sensitivity
+        description: >
+          Whether the gap is sensitive to measured traffic (proximity) imbalance between the two
+          drivers; a robustness check, not evidence that traffic caused the gap. Lineage class
+          TRAFFIC (Q5): the race.teammate_gap card reads it only to emit a qualitative caveat
+          (owner ruling 2026-11-28). unmeasured: more than half the pairs have unknown
+          traffic. not_robust: fewer than 6 non-discordant pairs, or gap_excl_traffic_discordant_s
+          leaves the CI, or flips the sign with both absolute values >= 0.05 s. robust otherwise.
+          NULL only when there are no paired rows. Traffic is not a filter: rating_s keeps every
+          clean pair. Both drivers of a two-driver car get the same value.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['robust', 'not_robust', 'unmeasured']
+      - name: gap_evidence
+        description: >
+          What the paired-lap evidence supports. insufficient (n < 6, no CI), thin (6 <= n < 12),
+          gap (the nominal 95% CI excludes 0), close (CI includes 0 and stays within
+          var('teammate_gap_close_halfspan_s') = 0.20 s either way), uncertain (CI includes 0,
+          wider). Both drivers of a two-driver car get the same value.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['insufficient', 'thin', 'gap', 'close', 'uncertain']
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [driver_id, race_id]
-

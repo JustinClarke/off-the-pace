@@ -81,3 +81,65 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [race_id, driver_id, lap_number, teammate_id]
+
+  - name: int_driver_race_paired_lap_traffic
+    description: >
+      Traffic exposure of each paired teammate lap (2026-11-28). Grain and rows: exactly those of
+      int_driver_race_paired_laps (race_id, driver_id, lap_number, teammate_id). Measurement only
+      and not a filter: the rating and its CI never read this model. Source int_lap_physical_ahead
+      (X/Y positions, decision D2); no air-state table, no dirty-air price. A side's state is
+      in_traffic, clear, other (the 0.10-0.25 band, lapped, lap 1) or unknown (no X/Y row; never
+      read as clear). mart_race_driver_summary uses it for traffic_sensitivity.
+    tags: [intermediate, driver_rating]
+    meta:
+      family: skill
+    columns:
+      - name: race_year
+        description: Season year.
+        tests: [not_null]
+      - name: race_id
+        description: Race identifier.
+        tests: [not_null]
+      - name: constructor_id
+        description: Constructor of the car both drivers drove.
+        tests: [not_null]
+      - name: driver_id
+        description: The driver whose gap this is.
+        tests: [not_null]
+      - name: teammate_id
+        description: The same-car teammate the lap is paired with.
+        tests: [not_null]
+      - name: lap_number
+        description: Lap number both drivers ran clean.
+        tests: [not_null]
+      - name: adjusted_paired_delta_s
+        description: Tyre-adjusted own minus teammate lap time, seconds (as int_driver_race_paired_laps). NULL when a tyre component is unknown.
+      - name: own_close_share
+        description: Share of the driver's measured lap time within 1 s of a car ahead. NULL when not a valid same-lap row.
+      - name: teammate_close_share
+        description: The same share for the teammate. NULL when not a valid same-lap row.
+      - name: own_traffic_state
+        description: The driver's traffic state on the lap.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['clear', 'in_traffic', 'other', 'unknown']
+      - name: teammate_traffic_state
+        description: The teammate's traffic state on the lap.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['clear', 'in_traffic', 'other', 'unknown']
+      - name: pair_traffic_discordant
+        description: >
+          TRUE when one was in traffic and the other clear; FALSE when both states are known and
+          that is not so; NULL when either is unknown.
+      - name: pair_traffic_unknown
+        description: TRUE when either driver's traffic state is unknown.
+        tests: [not_null]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [race_id, driver_id, lap_number, teammate_id]

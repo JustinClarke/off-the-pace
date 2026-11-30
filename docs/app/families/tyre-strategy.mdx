@@ -1,7 +1,7 @@
 ---
 title: "Tyre & Strategy: from observed degradation to optimal stops"
 sidebarTitle: "Overview"
-description: "Five features spanning tyre survival curves, stint degradation timelines, pit-strategy Gantts, post-cliff recovery forecasts, and the qualifying-vs-race pace gap the full arc from data to decision."
+description: "Five features spanning tyre cliff counts, stint degradation timelines, pit-strategy Gantts, post-cliff recovery forecasts, and the qualifying-vs-race pace gap the full arc from data to decision."
 ---
 
 ## What this pillar does
@@ -13,8 +13,8 @@ Tyre & Strategy answers two related questions: **what did the tyres actually do*
   real races how long tyres lasted and how much pace they lost.
 - **Decided.** Pit Strategy Gantt shows whether each team's actual stop matched the model's
   optimal window, and how much time a late stop cost.
-- **Characterised.** Tyre Recovery Forecast identifies whether post-cliff degradation is
-  thermal (recoverable by backing off) or structural (not). Party Mode separates teams
+- **Characterised.** Tyre Recovery Forecast counts how often the laps after a worn-tyre
+  lap were quicker, and splits recent load into surface and bulk. Party Mode separates teams
   whose qualifying pace doesn't carry into race trim.
 
 The observational features read from `mart_degradation_history_envelope` and
@@ -26,8 +26,8 @@ were built and validated.
 
 <CardGroup cols={2}>
   <Card title="Cliff Survival Profile" icon="trending-down" href="/app/tyre-cliff-survival">
-    A Kaplan-Meier survival curve estimating the probability a stint reaches each lap without
-    hitting the degradation cliff, validated against where real stints actually ended.
+    Counts of the stints in one race and compound that ran past the tyre age where the tyre
+    model expects the degradation cliff.
   </Card>
   <Card title="Degradation Timeline" icon="trending-down" href="/app/stint-degradation-timeline">
     The average pace a tyre compound loses relative to fresh rubber across a race, with a
@@ -38,8 +38,8 @@ were built and validated.
     says the optimal stop was, and how much time a late stop cost.
   </Card>
   <Card title="Tyre Recovery Forecast" icon="refresh-cw" href="/app/tyre-recovery-forecast">
-    Post-cliff tyre behaviour by compound: how often a worn tyre shows pace recovery when
-    the driver backs off, and whether the wear is thermal or structural.
+    Post-cliff tyre behaviour by compound: how often the next laps on a worn tyre were
+    quicker, and how the recent load splits into surface and bulk.
   </Card>
   <Card title="Party Mode" icon="zap" href="/app/party-mode">
     The gap between each constructor's single-lap qualifying pace and their sustained race

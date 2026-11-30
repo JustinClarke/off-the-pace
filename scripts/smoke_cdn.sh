@@ -6,8 +6,8 @@
 #
 # Checks:
 #   1. <base>/data/_manifest.json  → 200, parses, has a version + ≥1 table.
-#   2. a sample parquet referenced by the manifest → 200 (catches the 2026-06-11 class:
-#      manifest points at parquet that 404s).
+#   2. EVERY file the manifest names → 200 (scripts/check_cdn_files.py): each table,
+#      partition, assistant card file and the assistant catalogue. One missing file fails.
 #   3. (optional) the live site root → 200, when --site is given.
 #
 # Usage:
@@ -18,6 +18,7 @@
 
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CDN_BASE="${CDN_BASE:-https://storage.googleapis.com/off-the-pace-cdn}"
 ENV="prod"
 SITE=""
@@ -48,19 +49,10 @@ HTTP="$(curl -fsS -o /tmp/_smoke_manifest.json -w '%{http_code}' "$MANIFEST_URL"
   echo "❌  manifest fetch failed (HTTP ${HTTP:-000})"; exit 1; }
 echo "  ✓ manifest 200"
 
-read -r VERSION NTABLES SAMPLE < <(${PYTHON:-python3.14} - "$BASE" <<'PY'
-import json, sys
-base = sys.argv[1]
+read -r VERSION NTABLES < <(${PYTHON:-python3.14} - <<'PY'
+import json
 m = json.load(open("/tmp/_smoke_manifest.json"))
-tables = m.get("tables", [])
-sample = ""
-for t in tables:
-    p = t.get("path", "")
-    if not t.get("partitioned") and p.endswith(".parquet"):
-        sample = p; break
-    if t.get("partitioned") and t.get("partitions"):
-        sample = t["partitions"][0].get("path", ""); break
-print(m.get("version", ""), len(tables), sample)
+print(m.get("version", ""), len(m.get("tables", [])))
 PY
 )
 [[ -n "$VERSION" ]] || { echo "❌  manifest has no version"; exit 1; }
@@ -92,16 +84,11 @@ if [[ -n "$EXPECT_VERSION" && "$VERSION" != "$EXPECT_VERSION" ]]; then
   echo "❌  live version $VERSION != expected $EXPECT_VERSION"; exit 1
 fi
 
-# 2. sample parquet manifest paths are absolute from the CDN base (e.g. /data/…/x.parquet),
-#    exactly as the app builds them (`${DATA_CDN_BASE}${table.path}`), so do NOT re-add /data.
-if [[ -n "$SAMPLE" ]]; then
-  PARQUET_URL="$BASE$SAMPLE"
-  PHTTP="$(curl -fsS -I -o /dev/null -w '%{http_code}' "$PARQUET_URL")" || {
-    echo "❌  sample parquet $PARQUET_URL → HTTP ${PHTTP:-000}"; exit 1; }
-  echo "  ✓ sample parquet 200 ($SAMPLE)"
-else
-  echo "  ⚠ no parquet table found in manifest to sample"
-fi
+# 2. every file the manifest names. Manifest paths are absolute from the CDN base
+#    (e.g. /data/…/x.parquet), exactly as the app builds them (`${DATA_CDN_BASE}${table.path}`).
+${PYTHON:-python3.14} "$ROOT/scripts/check_cdn_files.py" "$BASE" --manifest /tmp/_smoke_manifest.json || {
+  echo "❌  the published manifest names files that are not being served"; exit 1; }
+echo "  ✓ every named file 200"
 
 # 3. optional live site
 if [[ -n "$SITE" ]]; then

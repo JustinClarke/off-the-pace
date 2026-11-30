@@ -32,7 +32,7 @@ PYTHON ?= ./.venv/bin/python
 	lint lint-fix lint-oracle-snapshot lint-oracle-check \
 	test-all test-fast transform-check data-profile-snapshot data-profile-check dq-test \
 	ml-features ml-tune ml-train ml-retrain ml-evaluate ml-attribution ml-predict ml-onnx ml-card ml-reference ml-all ml-test ml-clean ml-docs-images \
-	app-data app-cards-check app-data-wave0 app-data-check app-models app-dev app-dev-local app-build app-parity app-coverage app-bundle app-bundle-budget-update app-e2e app-e2e-install app-lighthouse app-publish app-publish-staging app-publish-dry app-smoke app-promote app-rollback verify-published bucket-lifecycle app-deploy \
+	app-data app-cards-check app-data-wave0 app-data-check app-models app-dev app-dev-local app-dev-ai app-build app-build-prod app-parity app-coverage app-bundle app-bundle-budget-update app-e2e app-e2e-install app-lighthouse app-publish app-publish-staging app-publish-dry app-backup app-smoke app-promote app-rollback verify-published bucket-lifecycle app-deploy \
 	tf-init tf-validate tf-plan tf-apply tf-import \
 	docs-reference docs-coverage docs-coverage-check project-graph watch-graph docs-audit docs-facts docs-app-audit lint-comments docs-site docs-install \
 	add-season \
@@ -310,9 +310,17 @@ app-dev:  ## Start Vite dev server (reads live CDN data)
 app-dev-local:  ## Start Vite dev server using local app/public/data/ (offline)
 	cd app && VITE_DATA_BASE="" pnpm dev
 
+app-dev-ai:  ## App + AI assistant locally: Ollama (OLLAMA_MODEL, default gpt-oss:20b) → local Worker (:8788) → Vite on local data. Ctrl+C stops all
+	./scripts/dev-ai.sh
+
 ##   Build + validation
-app-build:  ## Type-check + build the React app → app/dist/ (prod reads data+models from the GCS CDN; use app-dev-local for the offline route)
+app-build:  ## Type-check + build the React app → app/dist/ with your local env (app/.env.local applies; do not deploy this)
 	cd app && pnpm build
+
+PROD_APP_DIR ?= app
+PROD_OUT ?=
+app-build-prod:  ## Deployable build: CDN data, assistant off, bundle checked (PROD_OUT=<dir>, default app/dist)
+	./scripts/build_app_prod.sh --app-dir "$(PROD_APP_DIR)" $(if $(PROD_OUT),--out "$(PROD_OUT)",)
 
 app-parity:  ## Prove in-browser ONNX == booster ground truth
 	PYTHONPATH=. $(PYTHON) scripts/dump_parity_rows.py
@@ -337,19 +345,22 @@ app-lighthouse:  ## Lighthouse CI on the shell routes (advisory CWV; needs a pri
 	cd app && pnpm dlx @lhci/cli@0.14.x autorun --config=./lighthouserc.json
 
 ##   Publish to CDN
-app-publish:  ## Sync app/public/data/ → live GCS CDN prod (no delete; manifest last)
+app-publish:  ## Publish app/public → live GCS CDN prod (archives the old manifest; manifest last; SKIP_MODELS=1 = data only)
 	./scripts/publish_cdn.sh
 
-app-publish-staging:  ## Publish app/public/data/ → CDN staging/ prefix (smoke before promote)
+app-publish-staging:  ## Publish app/public → CDN staging/ prefix (smoke before promote; SKIP_MODELS=1 = data only)
 	./scripts/publish_cdn.sh --env staging
 
 app-publish-dry:  ## Preview the CDN sync without uploading
 	./scripts/publish_cdn.sh --dry-run
 
-app-smoke:  ## Smoke the CDN data plane (ENV=prod|staging; manifest + sample parquet)
+app-backup:  ## Copy prod data + models to a dated backup-<stamp>/ prefix (owner runs it; DRY_RUN=1 to preview)
+	./scripts/backup_cdn.sh $(if $(DRY_RUN),--dry-run,)
+
+app-smoke:  ## Smoke the CDN data plane (ENV=prod|staging; manifest + every file it names)
 	./scripts/smoke_cdn.sh --env $(or $(ENV),prod)
 
-app-promote:  ## Promote the staging CDN revision → prod (smokes staging, archives prod manifest)
+app-promote:  ## Promote the staging CDN revision → prod (smokes staging, archives prod manifest; SKIP_MODELS=1 = data only)
 	./scripts/promote_cdn.sh
 
 app-rollback:  ## Roll prod back to the previous manifest (TO=<archive> | default --previous)
@@ -361,7 +372,10 @@ verify-published:  ## Post-publish gate: version + stats parity + ONNX (ENV=prod
 bucket-lifecycle:  ## Apply the GCS lifecycle GC policy + enable versioning (infra/gcs_lifecycle.json)
 	./scripts/apply_bucket_lifecycle.sh
 
-app-deploy: app-data app-models app-build app-publish  ## Export warehouse, build app, publish CDN, then deploy to Firebase
+# firebase.json deploys app/dist, so the build app-deploy makes must go there.
+app-deploy: override PROD_APP_DIR := app
+app-deploy: override PROD_OUT :=
+app-deploy: app-data app-models app-build-prod app-publish  ## Export warehouse, production build, publish CDN (prod), then deploy to Firebase
 	npx firebase deploy --only hosting:app
 
 
@@ -504,9 +518,9 @@ clean-logs:  ## Remove dbt + ingestion + root logs
 clean-ds:  ## Remove stray .DS_Store files
 	find . -name ".DS_Store" -depth -exec rm {} \;
 
-clean-dev:  ## Kill all local Vite, Mintlify, and dbt docs dev servers
-	@echo "Stopping local dev servers on ports 5173, 3000, 8080..."
+clean-dev:  ## Kill all local Vite, Mintlify, dbt docs and local AI Worker dev servers
+	@echo "Stopping local dev servers on ports 5173, 3000, 8080, 8788 (local AI Worker)..."
 	@pkill -f vite || true
 	@pkill -f mintlify || true
-	@lsof -ti :5173,3000,8080 | xargs kill -9 2>/dev/null || true
+	@lsof -ti :5173,3000,8080,8788 | xargs kill -9 2>/dev/null || true
 	@echo "✔  All local dev servers stopped."

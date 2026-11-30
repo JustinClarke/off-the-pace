@@ -6,13 +6,14 @@
 # parquet that 404s) into one automated guard.
 #
 # Checks, in order:
-#   1. HTTP smoke (scripts/smoke_cdn.sh): manifest 200, sample parquet 200, optional live site 200,
-#      and when a local export is present the live version equals the local one.
+#   1. HTTP smoke (scripts/smoke_cdn.sh): manifest 200, every file it names 200, optional live site
+#      200, and when a local export is present the live version equals the local one.
 #   2. Stats parity: published manifest stats (total_laps/drivers/events) match the local export's.
 #   3. Model plane: models/manifest.json has a model_version and every referenced .onnx is 200.
 #   4. ONNX serving: app/scripts/synthetic_check.mjs runs a real inference (finite output).
 #
-# On any failure with --rollback-on-fail, restores the previous manifest via rollback_cdn.sh.
+# On a PROD failure with --rollback-on-fail, restores the previous manifest via rollback_cdn.sh.
+# A staging failure rolls nothing back: rollback_cdn.sh only moves the prod pointer.
 #
 # Usage:
 #   scripts/verify_published.sh                       # verify prod against the local export
@@ -43,7 +44,9 @@ LOCAL_MANIFEST="$ROOT/app/public/data/_manifest.json"
 
 fail() {
   echo "❌  verification FAILED: $1" >&2
-  if [[ -n "$ROLLBACK" ]]; then
+  if [[ -n "$ROLLBACK" && "$ENV" != "prod" ]]; then
+    echo "── no rollback for $ENV: rollback_cdn.sh only moves the prod pointer ──" >&2
+  elif [[ -n "$ROLLBACK" ]]; then
     echo "── auto-rollback (--rollback-on-fail) ──" >&2
     "$ROOT/scripts/rollback_cdn.sh" --previous || echo "⚠  rollback itself failed investigate manually" >&2
   fi
@@ -61,7 +64,7 @@ echo "── 1/4  HTTP smoke ──"
 SMOKE_ARGS=(--env "$ENV")
 [[ -n "$SITE" ]] && SMOKE_ARGS+=(--site "$SITE")
 [[ -n "$LOCAL_VERSION" ]] && SMOKE_ARGS+=(--expect-version "$LOCAL_VERSION")
-"$ROOT/scripts/smoke_cdn.sh" "${SMOKE_ARGS[@]}" || fail "HTTP smoke (manifest/parquet/site/version)"
+CDN_BASE="$CDN_BASE" "$ROOT/scripts/smoke_cdn.sh" "${SMOKE_ARGS[@]}" || fail "HTTP smoke (manifest/data files/site/version)"
 
 # ── 2. Stats parity vs the local export ─────────────────────────────────────────
 if [[ -f "$LOCAL_MANIFEST" ]]; then

@@ -16,6 +16,8 @@ Owner defaults from the AX-07 log note, applied: Q1 components stacked against t
 
 ## What changed since AX-07a
 
+- **2026-11-28 re-audit: the race teammate gap is T, not T-F (supersedes the T-F rows below for `race.teammate_gap`).** Paired laps keep every lap with `lap_time_s` present, `int_event_corrections.correction_weight = 1` and `int_lap_rain_state.rainfall_flag = FALSE` (reads `stg_laps` and `stg_weather` only, not `int_track_evolution` or `int_lap_air_state`). The tyre term `compound_component_s` comes from `int_compound_cliff_predicted` (no air-state ancestor); `int_lap_air_state` appears in the dbt ancestry only through sibling columns of `int_lap_residual_decomposed` that are not read, and the LEFT JOIN cannot add or drop rows on air state. `teammate_id`'s tie-break reads `fct_lap_residuals.ml_eligible`, built from decomposition magnitude checks, not air state. Traffic is not a filter: laps spent following another car are kept, so time lost in traffic is inside the gap; the same lap number does not mean the same traffic. The card now carries `TRAFFIC_IN_GAP` instead of `AIR_STATE_FILTER`. The era and season kinds are unchanged and still need their own column-level audit.
+- **2026-11-28 traffic sensitivity (owner ruling, same day).** `mart_race_driver_summary` gained `gap_evidence` (class **T**: derived from `paired_lap_count` and the T CI only) and five traffic columns built from X/Y proximity (`int_driver_race_paired_lap_traffic` <- `int_lap_physical_ahead`, D2; no `int_lap_air_state`, no dirty-air price). The traffic columns are class **TRAFFIC** under Q5. Ruling: `race.teammate_gap` stays T and live, and may read `traffic_sensitivity` **only** to emit the qualitative caveats `TRAFFIC_IMBALANCE_SENSITIVE` / `TRAFFIC_UNMEASURED`, each under its own policy rule (lineage row `permitted_use: qualitative_caveat`). The counts (`n_own_traffic_teammate_clear`, `n_own_clear_teammate_traffic`, `n_pairs_traffic_unknown`) and the sensitivity median `gap_excl_traffic_discordant_s` are held: no card reads them. The caveat means the comparison is sensitive to measured traffic imbalance, not that traffic caused the gap.
 - **Race-mart `ci_low` / `ci_high`: DA -> T-F.** AX-07a found the old CI was `STDDEV(driver_skill_residual_s)/SQRT(n)` (taxed). TX-01 replaced it with the order-statistic CI of the paired-lap median, the same statistic as `rating_s`. Interval kind `ci_order_stat_median`, NULL when `paired_lap_count < 6`.
 - **`mart_race_coverage` (TX-02): T.** Counts and presence shares only. It reads `int_lap_air_state` for the share of laps with a non-NULL air state, which is a presence test and not a gap, share or price.
 - **Results: `stg_results`, T.** Not `mart_race_driver_summary.laps_completed` (that counts valid timed laps), and not `fct_ghost_race_finish` (its row set is DA).
@@ -24,7 +26,7 @@ Owner defaults from the AX-07 log note, applied: Q1 components stacked against t
 
 | Design 2.4 row | Design class | Lineage class (card class) | Status in AX-07 |
 | :-- | :-- | :-- | :-- |
-| (no page) rating marts: race teammate gap | T\* | T-F (T + AIR_STATE_FILTER) | **live**: `race.teammate_gap` |
+| (no page) rating marts: race teammate gap | T\* | T (T + TRAFFIC_IN_GAP; 2026-11-28 re-audit, was T-F) | **live**: `race.teammate_gap` |
 | rating marts: interval | lap_noise_band | `ci_order_stat_median` (TX-01) | live |
 | (no page) results | T | T (from `stg_results`) | **live**: `race.result` |
 | era-ratings-timeline | T\* | T-F (T + AIR_STATE_FILTER) | **live**: `era_rating.season` |

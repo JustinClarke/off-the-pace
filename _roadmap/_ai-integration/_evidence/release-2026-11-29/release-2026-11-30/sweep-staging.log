@@ -1,0 +1,19 @@
+routes=60 loads=120 flagged=0
+notice with "8 November 2026": 120/120
+data/model requests: 459, outside https://storage.googleapis.com/off-the-pace-cdn/staging: 0, assistant requests: 0
+manifest responses: ["200 application/json"]
+--- not flagged but console errors / loading text / no h1 / short page:
+{"v":"fan","r":"/ghost-car/lap-chart","h1":"Ghost Car Lap Chart","chars":40,"loading":false,"ce":[],"start":"Ghost Car Lap Chart Feature coming soon."}
+{"v":"fan","r":"/drivers/dna-clusters","h1":"DNA Clusters","chars":33,"loading":false,"ce":[],"start":"DNA Clusters Feature coming soon."}
+{"v":"fan","r":"/drivers/career-twin","h1":"Career Twin","chars":32,"loading":false,"ce":[],"start":"Career Twin Feature coming soon."}
+{"v":"fan","r":"/energy/telemetry-fingerprint","h1":"Telemetry Fingerprint","chars":42,"loading":false,"ce":[],"start":"Telemetry Fingerprint Feature coming soon."}
+{"v":"fan","r":"/deep-dives","h1":null,"chars":0,"loading":false,"ce":[],"start":""}
+{"v":"fan","r":"/deep-dives/telemetry","h1":"Telemetry Fingerprint","chars":42,"loading":false,"ce":[],"start":"Telemetry Fingerprint Feature coming soon."}
+{"v":"engineer","r":"/ghost-car/lap-chart","h1":"Ghost Car Lap Chart","chars":40,"loading":false,"ce":[],"start":"Ghost Car Lap Chart Feature coming soon."}
+{"v":"engineer","r":"/drivers/dna-clusters","h1":"DNA Clusters","chars":33,"loading":false,"ce":[],"start":"DNA Clusters Feature coming soon."}
+{"v":"engineer","r":"/drivers/career-twin","h1":"Career Twin","chars":32,"loading":false,"ce":[],"start":"Career Twin Feature coming soon."}
+{"v":"engineer","r":"/energy/telemetry-fingerprint","h1":"Telemetry Fingerprint","chars":42,"loading":false,"ce":[],"start":"Telemetry Fingerprint Feature coming soon."}
+{"v":"engineer","r":"/deep-dives","h1":null,"chars":0,"loading":false,"ce":[],"start":""}
+{"v":"engineer","r":"/deep-dives/telemetry","h1":"Telemetry Fingerprint","chars":42,"loading":false,"ce":[],"start":"Telemetry Fingerprint Feature coming soon."}
+blind-test fan | Blind Test is on hold The results prepared for this page do not match what the Stint Simulator shows. No predictions or scores are published here, and no claim is made about how accurate the models are. Back to Predictions
+blind-test engineer | Blind Test is on hold The results prepared for this page do not match what the Stint Simulator shows. No predictions or scores are published here, and no claim is made about how accurate the models are. Back to Predictions

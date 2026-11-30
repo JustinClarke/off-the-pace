@@ -1,0 +1,523 @@
+{
+ "n_paired_rows_canon": 61775,
+ "n_car_races": 1504,
+ "state_crosstab": {
+  "BATTLE": {
+   "BATTLE": 6683,
+   "CLEAR": 4815,
+   "FOLLOW": 1402,
+   "GREY": 204,
+   "LAPPING": 1034,
+   "UNKNOWN": 714
+  },
+  "CLEAR": {
+   "BATTLE": 5696,
+   "CLEAR": 14711,
+   "FOLLOW": 1973,
+   "GREY": 425,
+   "LAPPING": 3256,
+   "UNKNOWN": 938
+  },
+  "FOLLOW": {
+   "BATTLE": 1407,
+   "CLEAR": 1891,
+   "FOLLOW": 717,
+   "GREY": 119,
+   "LAPPING": 363,
+   "UNKNOWN": 150
+  },
+  "GREY": {
+   "BATTLE": 248,
+   "CLEAR": 398,
+   "FOLLOW": 98,
+   "GREY": 20,
+   "LAPPING": 100,
+   "UNKNOWN": 38
+  },
+  "LAPPING": {
+   "BATTLE": 1303,
+   "CLEAR": 3863,
+   "FOLLOW": 453,
+   "GREY": 93,
+   "LAPPING": 4222,
+   "UNKNOWN": 468
+  },
+  "UNKNOWN": {
+   "BATTLE": 782,
+   "CLEAR": 883,
+   "FOLLOW": 167,
+   "GREY": 35,
+   "LAPPING": 411,
+   "UNKNOWN": 1695
+  }
+ },
+ "share_both_valid_measured": 0.32945366248482394,
+ "share_either_unknown_or_norow": 0.10167543504653986,
+ "share_discordant_follow_vs_clear_all": 0.06254957507082153,
+ "share_discordant_follow_vs_clear_among_known": 0.18985849056603774,
+ "share_both_clear_all": 0.2381384055038446,
+ "share_state_differs_among_known": 0.5251198327747144,
+ "delta_by_dshare_bin": [
+  {
+   "bin": "(-1.01, -0.5]",
+   "median": "-0.058",
+   "count": "1589"
+  },
+  {
+   "bin": "(-0.5, -0.25]",
+   "median": "-0.107",
+   "count": "547"
+  },
+  {
+   "bin": "(-0.25, -0.1]",
+   "median": "-0.03",
+   "count": "509"
+  },
+  {
+   "bin": "(-0.1, 0.1]",
+   "median": "0.0",
+   "count": "15018"
+  },
+  {
+   "bin": "(0.1, 0.25]",
+   "median": "0.046",
+   "count": "510"
+  },
+  {
+   "bin": "(0.25, 0.5]",
+   "median": "0.093",
+   "count": "571"
+  },
+  {
+   "bin": "(0.5, 1.01]",
+   "median": "0.078",
+   "count": "1608"
+  }
+ ],
+ "pooled_observed_slope_s_per_unit_share": 0.12654363603592242,
+ "pooled_model_tax_slope_s_per_unit_share": 0.33343557869091106,
+ "n_car_races_n_ge_6": 1465,
+ "sensitivity_vs_S0": {
+  "S0_known_only": {
+   "available_car_races": 1410,
+   "available_share": 0.962,
+   "median_abs_change_s": 0.126,
+   "p90_abs_change_s": 0.745,
+   "share_abs_change_gt_0.1s": 0.56,
+   "sign_changes_any": 250,
+   "sign_changes_material_both_ge_0.05": 149,
+   "spearman_with_S0": 0.772
+  },
+  "S1_concord": {
+   "available_car_races": 1044,
+   "available_share": 0.713,
+   "median_abs_change_s": 0.131,
+   "p90_abs_change_s": 0.673,
+   "share_abs_change_gt_0.1s": 0.578,
+   "sign_changes_any": 180,
+   "sign_changes_material_both_ge_0.05": 109,
+   "spearman_with_S0": 0.748,
+   "median_sample_retained_share": 0.226
+  },
+  "S2_both_clear": {
+   "available_car_races": 1001,
+   "available_share": 0.683,
+   "median_abs_change_s": 0.132,
+   "p90_abs_change_s": 0.684,
+   "share_abs_change_gt_0.1s": 0.582,
+   "sign_changes_any": 170,
+   "sign_changes_material_both_ge_0.05": 108,
+   "spearman_with_S0": 0.752,
+   "median_sample_retained_share": 0.211
+  },
+  "S3_within_lad": {
+   "available_car_races": 800,
+   "available_share": 0.546,
+   "median_abs_change_s": 0.117,
+   "p90_abs_change_s": 0.591,
+   "share_abs_change_gt_0.1s": 0.546,
+   "sign_changes_any": 128,
+   "sign_changes_material_both_ge_0.05": 72,
+   "spearman_with_S0": 0.799
+  },
+  "S3b_pooled_beta": {
+   "available_car_races": 1211,
+   "available_share": 0.827,
+   "median_abs_change_s": 0.114,
+   "p90_abs_change_s": 0.625,
+   "share_abs_change_gt_0.1s": 0.537,
+   "sign_changes_any": 197,
+   "sign_changes_material_both_ge_0.05": 104,
+   "spearman_with_S0": 0.812
+  },
+  "S4_model_tax": {
+   "available_car_races": 1435,
+   "available_share": 0.98,
+   "median_abs_change_s": 0.068,
+   "p90_abs_change_s": 0.234,
+   "share_abs_change_gt_0.1s": 0.369,
+   "sign_changes_any": 126,
+   "sign_changes_material_both_ge_0.05": 38,
+   "spearman_with_S0": 0.963
+  }
+ },
+ "lag1_acf_within_contiguous_segments": {
+  "median": 0.238,
+  "mean": 0.225,
+  "share_positive": 0.768,
+  "n_segments": 3195,
+  "sign_indicator_median": 0.138
+ },
+ "stintpair_median_variance_share": {
+  "median": 0.284,
+  "n_car_races": 1350
+ },
+ "follow_episode_length_laps": {
+  "median": 1.0,
+  "p75": 2.0,
+  "p90": 3.0,
+  "share_laps_in_runs_ge_5": 0.209
+ },
+ "discordance_by_phase": {
+  "early": {
+   "disc_share": 0.239,
+   "both_clear_share": 0.629,
+   "n": 7094.0
+  },
+  "mid": {
+   "disc_share": 0.156,
+   "both_clear_share": 0.785,
+   "n": 7080.0
+  },
+  "late": {
+   "disc_share": 0.172,
+   "both_clear_share": 0.759,
+   "n": 6178.0
+  }
+ },
+ "discordance_by_stint_offset": {
+  "false": {
+   "disc_share": 0.193,
+   "both_clear_share": 0.715,
+   "n": 15992.0
+  },
+  "true": {
+   "disc_share": 0.177,
+   "both_clear_share": 0.751,
+   "n": 4360.0
+  }
+ },
+ "selection_profile": {
+  "all": {
+   "n": 61775,
+   "phase_early": 0.32,
+   "phase_late": 0.336,
+   "median_own_pos": 9.0,
+   "share_front_runner_pos_le_3": 0.141,
+   "median_lap_in_stint": 14.0
+  },
+  "both_clear": {
+   "n": 14711,
+   "phase_early": 0.303,
+   "phase_late": 0.319,
+   "median_own_pos": 8.0,
+   "share_front_runner_pos_le_3": 0.205,
+   "median_lap_in_stint": 15.0
+  },
+  "discordant": {
+   "n": 3864,
+   "phase_early": 0.438,
+   "phase_late": 0.275,
+   "median_own_pos": 9.0,
+   "share_front_runner_pos_le_3": 0.113,
+   "median_lap_in_stint": 12.0
+  }
+ },
+ "interval_calibration_all_seasons": [
+  {
+   "split": "first_second_half",
+   "method": "iid_orderstat",
+   "n_car_races": 1324.0,
+   "share_abs_z_lt_1.96": 0.65,
+   "z_sd_robust": 2.009,
+   "cross_cover_A_mB": 0.442,
+   "median_widthA_s": 0.692
+  },
+  {
+   "split": "first_second_half",
+   "method": "mbb_L10",
+   "n_car_races": 1324.0,
+   "share_abs_z_lt_1.96": 0.525,
+   "z_sd_robust": 2.737,
+   "cross_cover_A_mB": 0.307,
+   "median_widthA_s": 0.469
+  },
+  {
+   "split": "first_second_half",
+   "method": "mbb_L5",
+   "n_car_races": 1324.0,
+   "share_abs_z_lt_1.96": 0.64,
+   "z_sd_robust": 2.062,
+   "cross_cover_A_mB": 0.394,
+   "median_widthA_s": 0.668
+  },
+  {
+   "split": "first_second_half",
+   "method": "neff_orderstat",
+   "n_car_races": 1324.0,
+   "share_abs_z_lt_1.96": 0.821,
+   "z_sd_robust": 1.327,
+   "cross_cover_A_mB": 0.567,
+   "median_widthA_s": 0.99
+  },
+  {
+   "split": "first_second_half",
+   "method": "stintseg_boot",
+   "n_car_races": 996.0,
+   "share_abs_z_lt_1.96": 0.533,
+   "z_sd_robust": 1.673,
+   "cross_cover_A_mB": 0.48,
+   "median_widthA_s": 0.915
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "iid_orderstat",
+   "n_car_races": 1264.0,
+   "share_abs_z_lt_1.96": 0.913,
+   "z_sd_robust": 1.076,
+   "cross_cover_A_mB": 0.724,
+   "median_widthA_s": 0.826
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "mbb_L10",
+   "n_car_races": 1264.0,
+   "share_abs_z_lt_1.96": 0.776,
+   "z_sd_robust": 1.404,
+   "cross_cover_A_mB": 0.585,
+   "median_widthA_s": 0.644
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "mbb_L5",
+   "n_car_races": 1264.0,
+   "share_abs_z_lt_1.96": 0.885,
+   "z_sd_robust": 1.076,
+   "cross_cover_A_mB": 0.7,
+   "median_widthA_s": 0.842
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "neff_orderstat",
+   "n_car_races": 1264.0,
+   "share_abs_z_lt_1.96": 0.973,
+   "z_sd_robust": 0.707,
+   "cross_cover_A_mB": 0.828,
+   "median_widthA_s": 1.206
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "stintseg_boot",
+   "n_car_races": 1264.0,
+   "share_abs_z_lt_1.96": 0.929,
+   "z_sd_robust": 0.853,
+   "cross_cover_A_mB": 0.767,
+   "median_widthA_s": 1.08
+  },
+  {
+   "split": "odd_even",
+   "method": "iid_orderstat",
+   "n_car_races": 1316.0,
+   "share_abs_z_lt_1.96": 0.996,
+   "z_sd_robust": 0.516,
+   "cross_cover_A_mB": 0.967,
+   "median_widthA_s": 0.876
+  },
+  {
+   "split": "odd_even",
+   "method": "mbb_L10",
+   "n_car_races": 1316.0,
+   "share_abs_z_lt_1.96": 0.928,
+   "z_sd_robust": 0.734,
+   "cross_cover_A_mB": 0.768,
+   "median_widthA_s": 0.56
+  },
+  {
+   "split": "odd_even",
+   "method": "mbb_L5",
+   "n_car_races": 1316.0,
+   "share_abs_z_lt_1.96": 0.989,
+   "z_sd_robust": 0.534,
+   "cross_cover_A_mB": 0.911,
+   "median_widthA_s": 0.834
+  },
+  {
+   "split": "odd_even",
+   "method": "neff_orderstat",
+   "n_car_races": 1316.0,
+   "share_abs_z_lt_1.96": 0.994,
+   "z_sd_robust": 0.562,
+   "cross_cover_A_mB": 0.956,
+   "median_widthA_s": 0.813
+  },
+  {
+   "split": "odd_even",
+   "method": "stintseg_boot",
+   "n_car_races": 1316.0,
+   "share_abs_z_lt_1.96": 0.991,
+   "z_sd_robust": 0.642,
+   "cross_cover_A_mB": 0.932,
+   "median_widthA_s": 0.707
+  }
+ ],
+ "interval_calibration_train_le_2022": {
+  "first_second_half|iid_orderstat": 0.647,
+  "first_second_half|mbb_L10": 0.511,
+  "first_second_half|mbb_L5": 0.625,
+  "first_second_half|neff_orderstat": 0.805,
+  "first_second_half|stintseg_boot": 0.503,
+  "interleaved_10lap_blocks|iid_orderstat": 0.917,
+  "interleaved_10lap_blocks|mbb_L10": 0.768,
+  "interleaved_10lap_blocks|mbb_L5": 0.881,
+  "interleaved_10lap_blocks|neff_orderstat": 0.978,
+  "interleaved_10lap_blocks|stintseg_boot": 0.927,
+  "odd_even|iid_orderstat": 0.995,
+  "odd_even|mbb_L10": 0.915,
+  "odd_even|mbb_L5": 0.986,
+  "odd_even|neff_orderstat": 0.995,
+  "odd_even|stintseg_boot": 0.992
+ },
+ "interval_calibration_heldout_ge_2023": [
+  {
+   "split": "first_second_half",
+   "method": "iid_orderstat",
+   "n_car_races": 553.0,
+   "share_abs_z_lt_1.96": 0.653,
+   "cross_cover_A_mB": 0.445,
+   "median_widthA_s": 0.644
+  },
+  {
+   "split": "first_second_half",
+   "method": "mbb_L10",
+   "n_car_races": 553.0,
+   "share_abs_z_lt_1.96": 0.544,
+   "cross_cover_A_mB": 0.32,
+   "median_widthA_s": 0.477
+  },
+  {
+   "split": "first_second_half",
+   "method": "mbb_L5",
+   "n_car_races": 553.0,
+   "share_abs_z_lt_1.96": 0.662,
+   "cross_cover_A_mB": 0.403,
+   "median_widthA_s": 0.662
+  },
+  {
+   "split": "first_second_half",
+   "method": "neff_orderstat",
+   "n_car_races": 553.0,
+   "share_abs_z_lt_1.96": 0.843,
+   "cross_cover_A_mB": 0.568,
+   "median_widthA_s": 0.896
+  },
+  {
+   "split": "first_second_half",
+   "method": "stintseg_boot",
+   "n_car_races": 432.0,
+   "share_abs_z_lt_1.96": 0.575,
+   "cross_cover_A_mB": 0.484,
+   "median_widthA_s": 0.852
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "iid_orderstat",
+   "n_car_races": 539.0,
+   "share_abs_z_lt_1.96": 0.907,
+   "cross_cover_A_mB": 0.72,
+   "median_widthA_s": 0.727
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "mbb_L10",
+   "n_car_races": 539.0,
+   "share_abs_z_lt_1.96": 0.787,
+   "cross_cover_A_mB": 0.597,
+   "median_widthA_s": 0.638
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "mbb_L5",
+   "n_car_races": 539.0,
+   "share_abs_z_lt_1.96": 0.891,
+   "cross_cover_A_mB": 0.699,
+   "median_widthA_s": 0.765
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "neff_orderstat",
+   "n_car_races": 539.0,
+   "share_abs_z_lt_1.96": 0.967,
+   "cross_cover_A_mB": 0.833,
+   "median_widthA_s": 1.073
+  },
+  {
+   "split": "interleaved_10lap_blocks",
+   "method": "stintseg_boot",
+   "n_car_races": 539.0,
+   "share_abs_z_lt_1.96": 0.931,
+   "cross_cover_A_mB": 0.768,
+   "median_widthA_s": 1.017
+  },
+  {
+   "split": "odd_even",
+   "method": "iid_orderstat",
+   "n_car_races": 551.0,
+   "share_abs_z_lt_1.96": 0.998,
+   "cross_cover_A_mB": 0.984,
+   "median_widthA_s": 0.837
+  },
+  {
+   "split": "odd_even",
+   "method": "mbb_L10",
+   "n_car_races": 551.0,
+   "share_abs_z_lt_1.96": 0.946,
+   "cross_cover_A_mB": 0.779,
+   "median_widthA_s": 0.56
+  },
+  {
+   "split": "odd_even",
+   "method": "mbb_L5",
+   "n_car_races": 551.0,
+   "share_abs_z_lt_1.96": 0.993,
+   "cross_cover_A_mB": 0.927,
+   "median_widthA_s": 0.781
+  },
+  {
+   "split": "odd_even",
+   "method": "neff_orderstat",
+   "n_car_races": 551.0,
+   "share_abs_z_lt_1.96": 0.993,
+   "cross_cover_A_mB": 0.967,
+   "median_widthA_s": 0.739
+  },
+  {
+   "split": "odd_even",
+   "method": "stintseg_boot",
+   "n_car_races": 551.0,
+   "share_abs_z_lt_1.96": 0.989,
+   "cross_cover_A_mB": 0.942,
+   "median_widthA_s": 0.669
+  }
+ ],
+ "full_race_interval_summary": {
+  "n_car_races": 1465,
+  "median_n": 42.0,
+  "median_neff_over_n": 0.462,
+  "median_width_iid": 0.595,
+  "median_width_neff": 0.907,
+  "median_width_mbb5": 0.711,
+  "share_excludes_zero_iid": 0.496,
+  "share_excludes_zero_neff": 0.334,
+  "share_excludes_zero_mbb5": 0.44
+ }
+}

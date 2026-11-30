@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "project": "off the pace AI integration v2 (assistant data access)",
-  "updated": "2026-11-22T00:00:00+04:00",
+  "updated": "2026-11-30T12:40:00+04:00",
   "pointer": "TX-15",
   "stage_vocabulary": {
     "SPEC": "Reverified and specced in its WI doc. Nothing run.",
@@ -2190,7 +2190,7 @@
         "app/src/features/track-evolution/",
         "docs/app/track-evolution.mdx"
       ],
-      "doc": null,
+      "doc": "wi/TX-33-int-track-evolution-closure.md",
       "cost": "done in working tree",
       "model": "opus-5",
       "note": "Working tree only, nothing committed. Stage MEASURED: fixes applied and acceptance numbers exist on the CI fixture (PASS=1781 WARN=2 ERROR=0; byte-stable fct_* hash check) and on 2018-2025 bronze (scratch build, 2026 excluded). The orchestrator has not re-run the definition of done. (1) Rain state: int_lap_rain_state gives every lap DRY/WET/NO_WEATHER independent of the pace curve. It restores 11,896 DRY driver-laps that were wrongly NO_WEATHER; 1,001 WET laps stay WET. NO_WEATHER is absent on real data. (2) Slope observability: rubber_slope_raw_s_per_lap, rubber_slope_s_per_lap (explicit CASE, clamp unchanged), rubber_fit_lap_count, rubber_status. (3) Coverage: int_track_evolution stays sparse (no generated rows, no fallbacks); base_pace_status MEASURED/THIN_CELL/NO_CELL and base_eligible_lap_count added to the residual. Real data: MEASURED 148,509; THIN_CELL 6,495; NO_CELL 6,402 valid driver-laps. (4) ML training: is_training_eligible requires base_pace_status = 'MEASURED'. Real data 124,370 -> 120,441 (3,929 laps; 3,575 in 2018-2024, the rest is the 2025 holdout). No non-measured lap is training-eligible. Feature contract (39 features) unchanged. Analytical fct_lap_residuals.ml_eligible unchanged and still includes 6,577 non-measured laps (open HD35). Three CI baseline hashes changed: fct_cliff_prediction_features (this change) and fct_lap_residuals, int_lap_residual_decomposed (earlier pass; open HD39). Not closed: see HD35-HD39. Evidence: scratchpad/review/handover_ml_eligibility.md and the scratchpad closure reports, both outside the repo."
@@ -3001,6 +3001,84 @@
       "option": "A keep numeric and document / B NULL it",
       "resolved": "2026-11-22",
       "resolution": "Owner decision: preserve numeric values and document the limitation. Documented in schema.yml and the int_lap_residual_decomposed.sql header. Pinned by assert_total_explained_numeric_without_base."
+    },
+    {
+      "id": "HD41",
+      "raised": "2026-11-29",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Launch data: publish the existing export and say it is not current",
+      "question": "Publish the existing local export, or wait for a rebuild?",
+      "context": "Release checklist D2. The export (version 9d63465963018ec5, exported 2026-11-08) predates the 2026-11-14 Bronze (watch AXW14). Blind Test results do not match the stint simulator. A rebuild is blocked.",
+      "recommendation": "Existing export, with the AXW14 waiver.",
+      "option": "A existing export (recommended) / B rebuild first",
+      "resolved": "2026-11-29",
+      "resolution": "Owner decision: launch on the existing data and clearly disclose that it is not current. Do not describe it as current and do not claim Blind Test accuracy. This waives AXW14 for this launch only; the watch rule stays open."
+    },
+    {
+      "id": "HD42",
+      "raised": "2026-11-29",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Launch models: keep the published set",
+      "question": "Which models are published at launch?",
+      "context": "Release checklist D4. Published and local v14 models predict differently.",
+      "recommendation": "Keep the published set.",
+      "option": "A keep published (recommended) / B upload local",
+      "resolved": "2026-11-29",
+      "resolution": "Owner decision: keep the models already online and upload no local model files (SKIP_MODELS=1 on publish and promote)."
+    },
+    {
+      "id": "HD43",
+      "raised": "2026-11-29",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Tyre survival curve in Engineer view: replace with counts",
+      "question": "Keep the Engineer survival curve?",
+      "context": "Release checklist D7. The curve mainly shows model estimates: the cliff flag is derived from the model's onset.",
+      "recommendation": "Hide the curve and show counts, as Fan view does.",
+      "option": "A counts (recommended) / B keep the curve",
+      "resolved": "2026-11-29",
+      "resolution": "Owner decision: replace the curve in the detailed (Engineer) view with simple stint counts."
+    },
+    {
+      "id": "HD44",
+      "raised": "2026-11-29",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Chat at launch: off",
+      "question": "Chat off, beta or on at launch?",
+      "context": "Release checklist D1. AXW1 is open and the Worker has not been run against a live model.",
+      "recommendation": "Off.",
+      "option": "A off (recommended) / B beta / C on",
+      "resolved": "2026-11-29",
+      "resolution": "Owner decision: Chat stays off for launch."
+    },
+    {
+      "id": "HD45",
+      "raised": "2026-11-29",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Blind Test: stays on hold for the release",
+      "question": "Ship the Blind Test page, or hold it?",
+      "context": "Its results do not match the stint simulator. The agent held it on 2026-11-29 and asked the owner to confirm.",
+      "recommendation": "Hold until the wording and the model mismatch are resolved.",
+      "option": "A hold (recommended) / B restore",
+      "resolved": "2026-11-30",
+      "resolution": "Owner decision: keep Blind Test on hold until its wording and model mismatch are resolved, and claim no prediction accuracy."
+    },
+    {
+      "id": "HD46",
+      "raised": "2026-11-30",
+      "blocking": [],
+      "status": "RESOLVED",
+      "title": "Visitor-facing text does not mention internal work",
+      "question": "May pages and assistant answers say what a held figure is waiting on?",
+      "context": "HELD_CARD_WORDING required an answer to name wake calibration, the ML redo or a re-measure. The model scores page printed model-file notes with work-item numbers.",
+      "recommendation": "Say only that a figure is not available yet. Keep limitations that change how a number is read.",
+      "option": "A remove (chosen) / B keep",
+      "resolved": "2026-11-30",
+      "resolution": "Owner: internal work does not need to be mentioned to the user. HELD_CARD_WORDING now requires only held or not available and forbids naming the internal work; DIRTY_AIR_MODELLED_NOT_MEASURED asks for not validated instead of wake calibration; the flag-chance rule no longer requires the failed bar."
     }
   ],
   "history": [
@@ -4679,6 +4757,211 @@
       ],
       "gates_run": [],
       "next_command": "Resume Stage 11 from scratchpad stage11/run_plan.md. First run the seed date-window check and read its result, then get the build approval. Do not build before the check passes."
+    },
+    {
+      "date": "2026-11-29",
+      "session": "HANDOFF. Pre-launch work, 2026-11-28/29: assistant card rebuild and Worker deploy, Fan view revamp, chat window and answer gate, Engineer view crash fixes, recovery definition, bundle trim. Working tree only on 73171a1; nothing committed, staged or published. THE LAUNCH IS ON HOLD (about 600-700 users waiting). Start at next_action.",
+      "landed": [
+        "No board item landed or closed. All code is uncommitted working tree. The one outward change is a Worker deploy (below).",
+        "Cards: `make app-data` refused (data/dev.duckdb has no build marker; it is an unbuilt shell). Only build-cards --stage and export_app_data.py --finalize were run on the existing local export: data_version ee4a05bc6dd805b2, catalogue 8d2412984b64, 345 race.winner and race.fastest_lap cards added, card values unchanged. Previous cards are in /private/tmp/claude-501/-Users-justin-github-off-the-pace/0b3cf757-72d4-4840-870c-7645cfb8f3ec/scratchpad/backup/ (temporary storage). app/public/data is local and gitignored; not published.",
+        "Worker otp-ai-proxy deployed 2026-11-28, version 7c68c23a-8ece-41a3-87cd-0d5318d5da88, https://otp-ai-proxy.justinclarke.workers.dev. Prompt and tools have changed since, so it needs a redeploy with the new app build.",
+        "Fan view: every shipped feature page and home lead with a computed plain-English answer, then a visual; no tables; shared primitives in app/src/ui/fan/; only the top-bar Fan/Engineer toggle remains and saved per-route overrides are ignored and cleared. Plan, audit and design language: _roadmap/_ui/fan-view-plan.md. A QA pass fixed Fan crashes, overstated headlines, mobile tiles and the launcher covering content. Display choices to know: tyre survival curve removed from Fan view; quali-vs-race leaves one-weekend-driven drivers unranked; some Fan titles reworded.",
+        "Chat: redesigned answer window, plain held reasons (cards/heldReason.ts), race/name checks and id alias resolution, stop laps and tyres sent to the model, and a gate (core/support.ts, tyreGrounding.ts) that withholds answers the evidence does not support.",
+        "Engineer view: missing-value crashes fixed (ghost standings, field pace, lap map, dirty air cost, structural pace, corner skill 2019, pit Gantt unrecorded tyre, sectors empty state, Team Averages query, simulator replay, hidden performance CSV). Wrong Red Bull at Spa / Ferrari at Monza hook replaced.",
+        "Recovery forecast: laps the model could not judge (flag NULL, 4,414 of 37,420 = 11.8%) are no longer counted as 'no recovery'. Soft 41.3->49.6, Medium 43.4->50.5, Hard 41.7->45.6, Ultrasoft 45.1->50.7, Supersoft 42.0->46.0, Hypersoft 52.6->64.2 (159 judged laps); ranking changes. This supersedes the owner's interim 41-53%; the owner was told of the 46-51% main-compound result and recorded no objection. App query only; pinned by features/tyre-recovery-forecast/definition.node.test.ts.",
+        "Bundle: total JS 3.56->2.76 MB raw (Sentry SDK left out of DSN-less builds via new observability/sentrySdk.ts; onnxruntime-web CPU wasm entry, which drops the unused WebGPU/WebNN backends; unused jsep files). perf-budget.json unchanged."
+      ],
+      "verified": [
+        "Re-run on the final combined tree, 2026-11-29: app typecheck exit 0; lint 0 errors, 18 warnings; app vitest 2187 passed, 3 failed (the known sources.node citation tests), 1 expected fail, 131 skipped.",
+        "Same run: vite build --manifest (with app/.env.local) and bundlesize PASS: raw 2.76/3.25 MB (85%), gzip 0.83/0.96 MB (87%), assistant limits pass.",
+        "Same run: worker vitest 34/34; gen-tools:check up to date; worker/src/generated/tools.ts differs from HEAD; git index empty (nothing staged).",
+        "2026-11-28: app-cards-check reproduced all 9 card files; the deployed Worker returned HTTP 500 to a chat request, and `wrangler secret list` was empty."
+      ],
+      "assumed": [
+        "Everything in this list is an agent report that was not re-run. Engineer crawl: 3,975 states plus 410 re-run with no error screens (desktop width; some driver and replay states sampled). Fan sweep: 44 routes, mostly reviewed as contact sheets. Engineer parity screenshots show only intended differences.",
+        "Chat live runs used local Ollama gpt-oss:20b only, never Workers AI. User's Bahrain pit question: 27 runs, 26 shown, 1 withheld (a correct draft), 0 wholly invented, at least 1 shown answer wrong (said lap numbers were not published). The zero-tool-call invention did not recur live; its withholding is proven by scripted unit and e2e tests.",
+        "Bundle: passes with a dummy Sentry DSN too; no DSN found in CI, Makefile or scripts (hosting settings not visible). Production build route walk was load-only; ONNX checked in Chromium only.",
+        "The dev servers stopped on 2026-11-28 were stopped by the owner; not a fault."
+      ],
+      "blocked": [
+        "E2E: the full browser suite has NOT been run on the final tree. Last partial results: chat drawer 11/12 (the driver-scoped chip link test cannot pass: no such card in current data); assistant-launch needs a real Worker. onnx-inference fails on a build using app/.env.local until local ONNX files exist.",
+        "RELEASE: published CDN data is behind the code. /ml/blind-test fails (404 data/ml/mart_degradation_predictions/2025.parquet, both views); /aero/field-pace Fan view fails (no column is_neutralised_lap). Publish data before or with the app. Staging prefix not checked. The local export also lacks constructor_pace_is_filled (app query works around it; board DM-03).",
+        "RELEASE: live assistant has no Worker secrets (TICKET_SECRET, TURNSTILE_SECRET, ADMIN_TOKEN; owner sets them in worker/ with `npx wrangler secret put`); firebase.json still has WORKER_HOST_PLACEHOLDER; the app build needs VITE_ASSISTANT_WORKER_URL (local .env.local points at localhost:8788). app/dist currently holds a local-settings build: do not deploy it.",
+        "OWNER DECISION, chat: it can still show wrong sentences (false 'not published' or 'no data', unsupported prose beside real data, right number on the wrong driver or stint). Recommendation given: launch with chat off or labelled beta, and test the live model first. Not decided.",
+        "OWNER DECISION, models: with .env.local the simulator says models unavailable because app/public/models has no .onnx files (`make app-models` then rebuild; not run). CDN v14 models (2026-09-22) differ from local ml/models v14 (2026-10-16) and predict differently: pick which to publish.",
+        "OWNER DECISION, full build: `make dbt-dev-full` not run. assert_prior_season_labels_frozen is expected to fail (2018-2024 all differ from the frozen seed in the 2026-11-24 full-data scratch build): investigate (recommended) or re-freeze. Until then the tyre-adjusted gap is unpublished (partial scratch build: VER 2023_20 -0.452 s, 59 laps) and how-it-works/exampleAnswer.ts still shows -0.617.",
+        "OWNER: assistant eval bar (AX-13 bar.json) needs --amend and a re-run/re-freeze because questions and prompt changed. An eval.node case (oc-wins-VER-2023) fails; reported as predating this work, not confirmed on a baseline.",
+        "Docs: docs-drift 43 OK, 6 FAIL (counts and docs.json nav, reported as not from this work), 8 NEEDS REVIEW; tyre-recovery-forecast and constructor-circuit-interaction need docs-claims-reviewer verdicts then --update; docs/ml/feature-contract.mdx also still needs review.",
+        "Cleanup: app/src/ui/fan/csv.ts and its test are unused; deletion was denied by the permission classifier, so they remain (still exported from ui/fan/index.ts). Owner decides.",
+        "Known, not fixed: hidden performance single-race view sorts a missing delta as 0; tyre survival counts 18 unknown-cliff stints as not cliffed (and its Engineer curve places stints at the lap they ended, not the cliff lap); field pace duplicate tab labels, and 2021_12 'No data' hides the race picker; championship duplicate keys; pit chart marks invisible on light theme; shared 'How we worked this out' drawer is jargon and its wet entry says 'relative to the field model' (wrong); changing season in-app can drop ?race; workload counts missing push values as 0; transform schema.yml still calls recovery_probability a pace-recovery chance; developer text remains in features/pit-strategy/cards.ts and published cards (hidden at load).",
+        "Board: `board.py --check` already failed before this entry on TX-33 (doc null). The id TX-33 is used twice: the board item (int_track_evolution, history 2026-11-22) and wi/TX-33-teammate-gap-traffic-and-interval.md (2026-11-28, not a board item). Renumber one. Because of that failure `board.py --write-order` refused to run, so BUILD-ORDER.md was not regenerated for this entry's `updated` stamp; run it after fixing TX-33."
+      ],
+      "gates_run": [
+        "pnpm typecheck; pnpm lint; pnpm vitest run (app)",
+        "pnpm exec vite build --manifest; pnpm bundlesize",
+        "worker: npx vitest run; npm run gen-tools:check",
+        "NOT run on the final tree: Playwright e2e, dbt build, make app-data, docs-drift, make app-cards-check"
+      ],
+      "next_action": "New chat: (1) Owner reviews and commits the working tree in logical pieces (the agent never commits); include untracked files such as app/src/ui/fan/, the Fan* files in features/ and routes/home/, assistant core/support.ts and tyreGrounding.ts, observability/sentrySdk.ts, _roadmap/_ui/. Another session (off-the-pace-a4) also changed this tree, including pre-session work such as TX-33 teammate gap. (2) Run the full browser suite on the final tree; make app-e2e reads the live CDN, so expect the two stale-data failures. (3) Get the owner decisions in blocked (chat on/off, models, label baseline, eval bar). (4) Publish data, set Worker secrets and host, redeploy Worker and app together, each only with owner approval. Local preview: `make app-dev-ai`; an agent's Vite server on 5190 was still running at handoff.",
+      "next_command": "make app-e2e"
+    },
+    {
+      "date": "2026-11-29",
+      "session": "Pre-launch verification of the 2026-11-29 handoff on the working tree (73171a1). Browser suite run, release checklist drafted, TX-33 duplicate fixed. Nothing committed, staged, published, deployed or set. Launch still on hold.",
+      "landed": [
+        "No board item landed or closed.",
+        "TX-33 duplicate: the race teammate-gap work is renumbered TX-34 (wi doc, evidence folder, lineage.md, three one-line comments in raceKinds.ts, sampleQuestions.ts and int_driver_race_paired_lap_traffic.sql). The board item TX-33 got a doc written after the fact from its note and HD35-HD39, and its doc field now points there. BUILD-ORDER.md regenerated.",
+        "New: status/release-checklist.md and _evidence/release-2026-11-29/."
+      ],
+      "verified": [
+        "make app-e2e (reads LOCAL data because app/.env.local sets VITE_DATA_BASE empty): 10 passed, 1 failed (onnx, no local .onnx files), 6 skipped.",
+        "Build against published CDN data, assistant off: 12 passed, 6 skipped, including the ONNX test and the flag-off drawer check. Chat drawer, flag on, mocked Worker: 11 passed, 1 failed (no race_lost.component card; none in HEAD cards either). Not run: assistant-launch, card-render, query-builder.",
+        "Route sweep, 60 routes x 2 views, default state: local data 0 error screens; CDN data errors on /ml/blind-test (both views) and /aero/field-pace (Fan) only.",
+        "typecheck exit 0; lint 0 errors 18 warnings; app vitest 2187 passed, 3 failed (citation line drift), 1 expected fail, 131 skipped; worker 34/34; gen-tools:check up to date; bundlesize pass (raw 85%, gzip 87%) on a --manifest rebuild; app-cards-check pass; docs-drift 43 OK 6 FAIL 8 NEEDS REVIEW; board --check OK; board --ship exit 1 (AXW1).",
+        "RELEASE BLOCKER: publish_cdn.sh does not upload data/ml and promote_cdn.sh copies neither data/ml nor data/assistant. CDN prod and staging: 439 files named, 1 missing (mart_degradation_predictions/2025).",
+        "RELEASE HAZARD: a build or make app-deploy on this machine takes app/.env.local (local data base, localhost Worker). app/public/models holds a manifest with no .onnx; publishing it would overwrite the published manifest over different ONNX files. gcloud not found. Repository has no Actions variables or secrets. Worker secret list empty.",
+        "Label baseline: seed matches the 2026-11-14 archive warehouse; most of the 2018 and 2021-2023 mean moves come from the stint-detrend clean-lap filter (e45ed0c); 2020_1 loses all 301 labelled laps, cause unexplained. Scratch copies, not a final-tree build.",
+        "Models: published and local v14 differ (2025 p50 median gap 1.01 s, cliff class 31.8%). My re-scoring reproduced the published prediction table with neither (no positive control).",
+        "Eval: the eval.node oc-wins failure also fails on a clean HEAD copy (stale expectation). bar.json hash matches HEAD (79 questions), not the tree (83)."
+      ],
+      "assumed": [
+        "Handoff claims not re-checked: chat live-run behaviour, Engineer crawl, Fan sweep, tyre-recovery percentages.",
+        "No line-by-line review of the diff; a pattern scan of added lines found no secrets, email addresses, focused tests or merge markers.",
+        "Four read-only agents were started and stopped by a usage limit before reporting; their topics were redone inline, reusing some of their scratch files."
+      ],
+      "blocked": [
+        "OWNER: D1-D6 in status/release-checklist.md (chat, data export, label baseline, models, eval bar, publish-script fix).",
+        "OWNER: every publish, secret, redeploy and app deploy needs explicit approval."
+      ],
+      "gates_run": [
+        "make app-e2e; two further Playwright runs from scratch builds (CDN data; flag on)",
+        "pnpm typecheck, lint, vitest run, bundlesize; worker vitest and gen-tools:check; make app-cards-check; docs-drift; board.py --check and --ship",
+        "NOT run: dbt build, make app-data, assistant-launch, any live model"
+      ],
+      "next_action": "Owner reads status/release-checklist.md and rules D1-D6. Then fix the publish and promote scripts (step 1) before any data is published, and review and commit the tree. Do not deploy app/dist (local settings) and do not run make app-deploy from this machine.",
+      "next_command": "python3 _roadmap/_ai-integration/status/board.py --ship"
+    },
+    {
+      "date": "2026-11-29",
+      "session": "Pre-launch fixes with three Sonnet agents (owner: app first, assistant later): release scripts, app display bugs, trial data rebuild in scratch. Working tree only; nothing committed, staged, published or deployed.",
+      "landed": [
+        "Release scripts: publish and promote copy data/ml and data/assistant, refuse inconsistent models (SKIP_MODELS=1 keeps published ones), archive the replaced manifest, check every named file before flipping it; new backup, model-check, file-check and production-build scripts; app-deploy uses the production build; verify_published no longer rolls back prod on a staging failure.",
+        "App: nine reported display bugs fixed with tests (hidden performance sort, tyre survival unknowns and cliff lap, field pace tabs and picker, championship keys, pit chart on light theme, Fan drawer and wet-race wording, ?race on Back, driver workload unknowns, citation line numbers)."
+      ],
+      "verified": [
+        "Orchestrator re-run after the changes: typecheck exit 0; lint 0 errors 18 warnings; vitest 2214 passed, 0 failed, 1 expected fail, 131 skipped.",
+        "Browser: make app-e2e 10 passed 1 failed (onnx, local) 6 skipped; published data 12 passed 6 skipped; chat drawer 11 passed 1 failed (known). Route sweep: local 0 error screens; published data errors only on Blind Test and Field Pace.",
+        "Published prediction table is v11 (2026-09-05); local export table is v14 (2026-09-22). data/dev.duckdb, data/ci.duckdb and the local export manifest unchanged; nothing staged."
+      ],
+      "assumed": [
+        "Agent reports not re-run: release script tests (stand-in gcloud only), per-bug before and after numbers, the whole trial rebuild (_evidence/release-2026-11-29/rebuild-trial.md)."
+      ],
+      "blocked": [
+        "OWNER: D2 data (recommendation is now the existing export with the AXW14 waiver), D4 models, D7 tyre survival curve. The cliff-lap rule the app agent chose (first flagged counted lap) differs from the tyre-age derivation in 208 of 3,339 stints and is unconfirmed.",
+        "Rebuild blocked: see rebuild-trial.md (isotonic fit order, 2026 seeds, 2020_1 Bronze, three tests, labels, predictions missing from data/marts).",
+        "Docs not updated for tyre-cliff-survival, wet-race-specialist, driver-workload. Pushing the new smoke_cdn.sh turns the synthetic monitor red until the missing published file exists."
+      ],
+      "gates_run": [
+        "pnpm typecheck, lint, vitest run; make app-e2e; two scratch-build Playwright runs; route sweep on local and published data",
+        "NOT run: real publish or promote, app-build-prod on the real app folder, docs-drift, worker tests"
+      ],
+      "next_action": "Owner rules D2, D4 and D7 in status/release-checklist.md, then reviews and commits. Then gcloud sign-in, backup, staging publish with SKIP_MODELS=1, verify, promote, app-build-prod, deploy, each with approval.",
+      "next_command": "make app-publish-dry"
+    },
+    {
+      "date": "2026-11-29",
+      "session": "Launch run: owner rulings recorded (HD41-HD44), app prepared and tested, data publish blocked on gcloud, nothing published or deployed. Working tree only; nothing committed, staged or pushed.",
+      "landed": [
+        "No board item landed or closed.",
+        "Engineer tyre page: four stint counts replace the survival curve (SurvivalCurve.tsx, TyreCliffSurvivalChart.tsx and computeKM removed; copy, tile and three docs pages updated; AI summaries regenerated; policy.json citation line moved to 30).",
+        "Every page shows a 'This data is not current' notice with the manifest's export date.",
+        "Blind Test route shows a hold notice with no predictions or scores (agent's call, owner to confirm); routeParams entry emptied; nav, search and model-score wording that claimed a blind test, pending 2026 races or the 2024 fold corrected."
+      ],
+      "verified": [
+        "typecheck and tsc -b exit 0; lint 0 errors 18 warnings; app vitest 2206 passed, 1 expected fail, 131 skipped; worker 34/34; gen-tools:check up to date; app-cards-check pass.",
+        "make app-build-prod passed its bundle checks. On published data: browser suite 12 passed 6 skipped; 60 routes x 2 views, 1 error screen (/aero/field-pace, Fan). On the local export: 11 passed, 1 failed (onnx, no local .onnx), 6 skipped; 0 error screens.",
+        "Screenshots: counts and notice render at 1440 and 390 px with no horizontal overflow.",
+        "Local export 9d63465963018ec5: 648 files named, 0 missing. CDN prod and staging b9fbd7092b43b6dc: 439 named, 1 missing each.",
+        "Live site: /data/_manifest.json returns the app HTML and no live JS chunk names the CDN, so it loads no data.",
+        "Firebase CLI signed in; project and site off-the-pace; live release 2026-11-02."
+      ],
+      "assumed": [
+        "Worker probe results are the agent's report (_evidence/release-2026-11-29/worker-probe.md): reachable, CORS correct for the app origin, no secrets, no assistant files on the CDN, deployed version older than the tree.",
+        "Wording audit was an agent search; model-score claims and some 'so far/yet' phrasing were left as they are."
+      ],
+      "blocked": [
+        "gcloud and gsutil not installed; no Google Cloud sign-in. Backup, staging publish and promote not run.",
+        "App deploy not run: it was sequenced after the data publish. OWNER: deploy now against old published data, or after publishing.",
+        "docs-drift 8 FAIL 9 NEEDS REVIEW; three of these are the tyre docs changes awaiting a claims verdict."
+      ],
+      "gates_run": [
+        "pnpm typecheck, tsc -b, lint, vitest run; worker npm test and gen-tools:check; make app-cards-check; check_cdn_files --local; smoke_cdn prod and staging; make app-build-prod; two browser-suite runs and two route sweeps; docs-drift; board.py --check and --ship (exit 1, AXW1)",
+        "NOT run: backup, publish, promote, deploy, dbt, any live model, assistant e2e"
+      ],
+      "next_action": "Owner installs and signs in to gcloud (or rules to deploy the app first), changes the exposed F1 password, confirms the Blind Test hold, then run release-checklist steps 4 to 12.",
+      "next_command": "make app-backup DRY_RUN=1"
+    },
+    {
+      "date": "2026-11-30",
+      "session": "Full release with chat off: live data backed up, published to staging, promoted, app deployed to Firebase and verified. Nothing committed, staged or pushed.",
+      "landed": [
+        "No board item landed or closed.",
+        "Data 9d63465963018ec5 live on gs://off-the-pace-cdn (replaced b9fbd7092b43b6dc); models unchanged.",
+        "App deployed: Hosting version 41730f745efb5d90 (previous 6a5b02fd0d6948c7), from HEAD 73171a1 plus the uncommitted tree.",
+        "Backup gs://off-the-pace-cdn/backup-20261129T200723Z.",
+        "Blind Test home-card graphic replaced with a pause mark; DEPLOYMENT.md app rollback command corrected (the CLI has no hosting:rollback); HD45 recorded."
+      ],
+      "verified": [
+        "Backup: 1144/1144 equal size and crc32c; all 677 live data and model objects downloaded, md5 677/677; staging part checked by checksum only.",
+        "Staging and live data: 650/650 identical to the local export by md5, no deletes, no model object touched. Restore dry run: 436 copies, 0 deletes.",
+        "Final tree: typecheck, tsc -b clean; lint 0 errors 18 warnings; vitest 2206 passed, 1 expected fail, 131 skipped.",
+        "Staged data, app/dist on live data, and live site: browser suite 12 passed 6 skipped; 60 routes x 2 views, 0 flagged; notice on 120/120; no assistant request.",
+        "Live served files 93/93 identical to the tested build. WebKit 9 pages without errors."
+      ],
+      "assumed": [
+        "Review agent findings on wording and the 7.6e-6 figure were not independently re-run."
+      ],
+      "blocked": [
+        "OWNER: commit the released source; change the exposed F1 password.",
+        "Firefox not tested (did not launch). Rollback commands not run (data restore previewed only).",
+        "Open: Blind Test and model mismatch; public docs and model claims; wrong parity figure in the simulator methodology; docs-drift 8 FAIL 9 NEEDS REVIEW; AXW1, AXW14."
+      ],
+      "gates_run": [
+        "app-backup; publish_cdn staging; smoke staging and prod; app-promote; verify-published prod; app-build-prod; firebase deploy; typecheck, tsc -b, lint, vitest; three browser-suite runs and three page sweeps; board.py --check",
+        "NOT run: any rollback, dbt, any live model, assistant e2e, Firefox"
+      ],
+      "next_action": "Owner commits the released tree, changes the F1 password, and decides on the open risks in release-run-2026-11-30.md (first the parity figure and public docs wording).",
+      "next_command": "git status"
+    },
+    {
+      "date": "2026-11-30",
+      "session": "Internal wording removed from pages and the assistant (HD46), simulator model-match figure corrected, app redeployed with chat off. Nothing committed, staged or pushed. Data and models unchanged.",
+      "landed": [
+        "No board item landed or closed.",
+        "App deployed 2026-11-30 08:18 UTC: Hosting version 8b73c3c07d117c4e (previous 41730f745efb5d90).",
+        "Pages: model scores (plain limitations instead of model-file notes), Edge Cases, Roadmap, How it works, Blind Test notice, simulator methodology (7.6e-6 corrected to 4.0e-5, the published manifest's largest max_abs_diff).",
+        "Assistant held sentences, three honesty rules and their tests; worker/src/generated/tools.ts regenerated (Worker not deployed)."
+      ],
+      "verified": [
+        "Final tree: typecheck, tsc -b clean; lint 0 errors 18 warnings; vitest 2208 passed, 1 expected fail, 131 skipped (one DuckDB hook timeout under load in the first run; clean on rerun).",
+        "Worker tests 34 passed (before the figure fix, which does not touch the Worker). docs-drift 40 OK 8 FAIL 9 NEEDS REVIEW, unchanged.",
+        "Built app and live site: browser suite 12 passed 6 skipped; 60 routes x 2 views 0 flagged; notice on 120/120; no assistant request.",
+        "Live served files 93/93 identical to the tested build. Production smoke passed. Changed pages show none of the searched internal wording."
+      ],
+      "assumed": [
+        "The corrected figure is the published model manifest's own parity record; the ONNX parity test was not rerun. Its largest max_abs_diff (4.0e-5) is above the manifest's atol of 1e-5 while the manifest still records all_pass (it also sets rtol); not investigated."
+      ],
+      "blocked": [
+        "OWNER: commit the released source; change the exposed F1 password.",
+        "Not run on this deploy: WebKit, Firefox, rollback, the assistant against any model.",
+        "Open: public docs still mention internal testing; published assistant card files keep developer held_reason text until a re-export."
+      ],
+      "gates_run": [
+        "app-build-prod; firebase deploy; typecheck, tsc -b, lint, vitest; worker tests; docs-drift; two browser-suite runs and two page sweeps; smoke prod",
+        "NOT run: any rollback, dbt, data publish, any live model"
+      ],
+      "next_action": "Owner commits the released tree and changes the F1 password.",
+      "next_command": "git status"
     }
   ],
   "watch_vocabulary": {

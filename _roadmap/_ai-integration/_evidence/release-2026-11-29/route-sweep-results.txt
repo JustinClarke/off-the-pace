@@ -1,0 +1,11 @@
+===== cdn data (<scratch>/dist-cdn)
+routes=60 loads=120 flagged=3
+{"v":"fan","r":"/aero/field-pace","err":["This view could not load its data |  | Reload the page to try again. If it keeps happening, the published data may be mid-update."],"pe":[],"bad":[],"nav":null}
+{"v":"fan","r":"/ml/blind-test","err":["This view could not load its data |  | Reload the page to try again. If it keeps happening, the published data may be mid-update."],"pe":[],"bad":["404 https://storage.googleapis.com/off-the-pace-cdn/data/ml/mart_degradation_predictions/2025.parquet?v=b9fbd7092b43b6dc"],"nav":null}
+{"v":"engineer","r":"/ml/blind-test","err":["Query failed |  | Invalid Error: Opening file 'mart_degradation_predictions_2025.parquet' failed with error: Failed to open file: mart_degradation_predictions_2025.parquet LINE 1: ... VIEW mart_degradation_predictions_2025 AS SELECT * FROM parquet_scan('mart_degradation_predictions_2025.parquet') ^"],"pe":[],"bad":["404 https://storage.googleapis.com/off-the-pace-cdn/data/ml/mart_degradation_predictions/2025.parquet?v=b9fbd7092b43b6dc"],"nav":null}
+{"v":"fan","r":"/deep-dives","h1":null,"pulse":0,"ce":[]}
+{"v":"engineer","r":"/deep-dives","h1":null,"pulse":0,"ce":[]}
+===== local data (dist)
+routes=60 loads=120 flagged=0
+{"v":"fan","r":"/deep-dives","h1":null,"pulse":0,"ce":[]}
+{"v":"engineer","r":"/deep-dives","h1":null,"pulse":0,"ce":[]}

@@ -1,0 +1,21 @@
+
+=== Deploying to 'off-the-pace'...
+
+i  deploying hosting
+i  hosting[off-the-pace]: beginning deploy...
+i  hosting[off-the-pace]: found 93 files in app/dist
+i  hosting: hashing files [92/93] (98%)
+i  hosting: hashing files [92/93] (98%)
+i  hosting: adding files to version [0/93] (0%)
+i  hosting: uploading new files [0/52] (0%)
+i  hosting: upload complete
+✔  hosting[off-the-pace]: file upload complete
+i  hosting[off-the-pace]: finalizing version...
+✔  hosting[off-the-pace]: version finalized
+i  hosting[off-the-pace]: releasing new version...
+✔  hosting[off-the-pace]: release complete
+
+✔  Deploy complete!
+
+Project Console: https://console.firebase.google.com/project/off-the-pace/overview
+Hosting URL: https://off-the-pace.web.app

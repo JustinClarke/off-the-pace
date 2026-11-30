@@ -1,0 +1,61 @@
+
+Running 12 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/assistant-drawer.e2e.ts:96:5 › assistant drawer (flag on, Worker mocked) › opens from the launcher; a canned answer shows marked numbers; a source link lands on its page (10.0s)
+  ✓   2 [chromium] › e2e/assistant-drawer.e2e.ts:143:7 › assistant drawer (flag on, Worker mocked) › an invented answer with cards fetched is withheld: one plain message, none of the draft anywhere, not sent back as history (8.1s)
+  ✓   3 [chromium] › e2e/assistant-drawer.e2e.ts:143:7 › assistant drawer (flag on, Worker mocked) › an invented answer with no tool call is withheld: one plain message, none of the draft anywhere, not sent back as history (6.8s)
+  ✘   4 [chromium] › e2e/assistant-drawer.e2e.ts:175:5 › assistant drawer (flag on, Worker mocked) › a driver-scoped chip link lands with the race and the driver selected (6.7s)
+  ✓   5 [chromium] › e2e/assistant-drawer.e2e.ts:202:5 › assistant drawer (flag on, Worker mocked) › keyboard only: open, type, send, Escape closes and focus returns to the launcher; roles and names are exposed (7.7s)
+  ✓   6 [chromium] › e2e/assistant-drawer.e2e.ts:232:7 › assistant drawer (flag on, Worker mocked) › phone width 320: no horizontal scroll with an answer open (8.2s)
+  ✓   7 [chromium] › e2e/assistant-drawer.e2e.ts:232:7 › assistant drawer (flag on, Worker mocked) › phone width 390: no horizontal scroll with an answer open (7.5s)
+  ✓   8 [chromium] › e2e/assistant-drawer.e2e.ts:247:5 › assistant drawer (flag on, Worker mocked) › reduced motion turns the slide animation off (1.8s)
+  ✓   9 [chromium] › e2e/assistant-drawer.e2e.ts:253:5 › assistant drawer (flag on, Worker mocked) › proxy down: a plain message, and navigation still works (9.0s)
+  ✓  10 [chromium] › e2e/assistant-drawer.e2e.ts:271:7 › assistant drawer (flag on, Worker mocked) › Worker 503 shows its message (8.1s)
+  ✓  11 [chromium] › e2e/assistant-drawer.e2e.ts:271:7 › assistant drawer (flag on, Worker mocked) › Worker 429 shows its message (8.2s)
+  ✓  12 [chromium] › e2e/assistant-drawer.e2e.ts:271:7 › assistant drawer (flag on, Worker mocked) › Worker 409 shows its message (8.3s)
+
+
+  1) [chromium] › e2e/assistant-drawer.e2e.ts:175:5 › assistant drawer (flag on, Worker mocked) › a driver-scoped chip link lands with the race and the driver selected 
+
+    Error: mock Worker: no race_lost.component card in the tool result (is the export finalized?)
+
+      179 |         (tool) => {
+      180 |           const c = findCard(tool, 'race_lost.component')
+    > 181 |           if (!c) throw new Error('mock Worker: no race_lost.component card in the tool result (is the export finalized?)')
+          |                         ^
+      182 |           return `VER lost ${c.display} in the 2024 opener (${c.id}).`
+      183 |         },
+      184 |         [],
+        at answer (<repo>/app/e2e/assistant-drawer.e2e.ts:181:25)
+        at <repo>/app/e2e/assistant-drawer.e2e.ts:61:72
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('number-chip').first()
+    Expected: visible
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('number-chip').first() with timeout 120000ms
+      - waiting for getByTestId('number-chip').first()
+      - Test ended.
+
+
+      188 |       await ask(page, 'Where did VER lose time in the opener?')
+      189 |       const number = page.getByTestId('number-chip').first()
+    > 190 |       await expect(number).toBeVisible({ timeout: 120_000 })
+          |                            ^
+      191 |       await number.click()
+      192 |       await page.getByTestId('chip-details').getByRole('link', { name: 'Open the page that explains it' }).click()
+      193 |       await expect(page).toHaveURL(/\/lap-decomposition\/race-lost\?/)
+        at <repo>/app/e2e/assistant-drawer.e2e.ts:190:28
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../..<scratch>/pw-on/assistant-drawer.e2e.ts-as-d1285-ace-and-the-driver-selected-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../..<scratch>/pw-on/assistant-drawer.e2e.ts-as-d1285-ace-and-the-driver-selected-chromium/error-context.md
+
+  1 failed
+    [chromium] › e2e/assistant-drawer.e2e.ts:175:5 › assistant drawer (flag on, Worker mocked) › a driver-scoped chip link lands with the race and the driver selected 
+  11 passed (1.6m)

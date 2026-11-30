@@ -4,6 +4,20 @@ Snapshot taken 2026-11-24 of the transform pipeline: lineage, bronze storage, sc
 
 **Current status.** Sections A to F describe the findings as checked on their dates. Current work status is in the snapshot below and in section G. Nothing in G changes a finding above.
 
+## Purpose and priorities (2026-11-28)
+
+**What this lineage is for.** Off the Pace is an entertainment-focused F1 Q&A demo and a showcase of a Medallion pipeline (bronze parquet, dbt staging, intermediate models and marts) feeding an LLM through fact cards. It is not a research-grade driver-rating product. Lineage is there so that every number a fan sees can be traced from its card back to the mart, the models and the raw tables. It also lets an answer say plainly which values are observed and which are estimates.
+
+**Practical priorities, in order.**
+
+1. **Correct source-to-answer tracing.** Every card names its mart and columns, its lineage class (T, T-F, DA, TRAFFIC, ML) and its caveats. The answer cites the card id beside each number, and the checker strikes any number no card backs. A wrong lineage class or a false caveat is a release blocker, as TX-34 showed: the race gap was wrongly class T-F, with the false wording "traffic laps left out".
+2. **Clear estimate labels.** The drawer shows each number as observed, computed or estimate. An answer says when a value is an estimate and never claims the data proves why a driver was faster. The teammate gap is a comparison, not a pure driver-skill score.
+3. **Graceful missing data.** A missing value is a dash with its reason, never a zero. A column absent from an older export means "unknown", never a default value. Held classes (DA, TRAFFIC, ML) stay off the live cards until their own work lands.
+
+**Deferred unless it blocks a truthful answer.** The robustness findings in sections C to F stay valid and are kept for reference. Interval recalibration, block-bootstrap or widening factors, traffic-effect modelling, and the default-parameter fixes in C and D are deferred. The same goes for the era and season `AIR_STATE_FILTER` column audit. Any of these comes forward only if it makes a live answer false; a merely imprecise answer does not qualify.
+
+**Release step.** The app reads cards built from the published export. The current export (`app/public/data`, 2026-11-08) predates the tyre adjustment (2026-11-19) and TX-34. Run `make app-data` (export, then build-cards) to publish the tyre-adjusted gap, `gap_evidence` and the `TRAFFIC_IN_GAP` caveat. Until then the race-gap card has no tyre-adjustment flag, and policy `GAP_NOT_TYRE_ADJUSTED` forbids an answer from claiming the adjustment.
+
 ## Repo status snapshot (2026-11-24)
 
 - **Main.** Branch `main`, HEAD `baa0c82` (Task 2B merge). Not pushed; `origin/main` is at `9def077`.
@@ -137,7 +151,8 @@ One sentence per model, in the order of the layers. The sentence is my reading o
 | `int_constructor_structural_pace_qualifying` | Estimates the constructor pace coefficient for qualifying sessions. |
 | `int_constructor_deg_sensitivity` | Estimates each constructor's tyre-degradation sensitivity (cliff-onset shift), used by the ghost car. |
 | `int_circuit_x_constructor_interaction` | Estimates how each constructor's pace varies by circuit, including car development. |
-| `int_driver_race_paired_laps` | Builds the paired lap-time gaps between teammates in each race, the input to driver ratings. |
+| `int_driver_race_paired_laps` | Builds the paired lap-time gaps between teammates in each race, the input to driver ratings. Traffic laps are kept (not a filter). |
+| `int_driver_race_paired_lap_traffic` | Tags each paired lap with both drivers' X/Y traffic state (clear / in_traffic / other / unknown), for the race mart's traffic-sensitivity flag only (TX-34). |
 | `int_driver_race_skill_loro` | Estimates each driver's skill against teammates in the same car, leave-one-driver-out, per race. |
 | `int_driver_season_ratings` | Produces a shrunk per-driver-season residual rating. |
 | `int_era_normalized_driver_rating` | Puts season ratings on one scale across the 2022 regulation change. |
@@ -1091,6 +1106,21 @@ The hazard work in section F (verified there on 2026-11-24). Per-model status an
 - **DEFERRED.** All functional changes were reverted to baseline `ac3fdd9`. No active production change.
 - The patch and supporting tests are archived at [`_roadmap/_archive/compound-cliff-2a/`](../../_archive/compound-cliff-2a/README.md).
 - Future work needs a feature and target impact analysis and an explicit retraining decision before any change to ML input values. The deferred fix is not implemented, so the "free tyre" pricing in `int_compound_cliff_predicted` (sections C and D) is still current behaviour.
+
+### G5. TX-34: race teammate gap lineage, traffic sensitivity, interval (2026-11-28, working tree, not committed)
+
+- **Lineage.** `race.teammate_gap` is class **T**, not T-F. The paired laps' eligibility (lap time present, `correction_weight = 1`, `int_lap_rain_state.rainfall_flag = FALSE`) and the tyre term (`int_compound_cliff_predicted`) have no air-state ancestor. `int_lap_air_state` appears in the dbt ancestry only through unread sibling columns of `int_lap_residual_decomposed`.
+- **Traffic.** Traffic is **not a filter**: laps spent following another car are kept, and the gap includes time lost in traffic. The card caveat is now `TRAFFIC_IN_GAP`; the old "traffic laps left out" wording was false and is now a forbidden claim.
+- **New model** `int_driver_race_paired_lap_traffic` (pair grain; X/Y exposure from `int_lap_physical_ahead`; unknown is never read as clear). Only `mart_race_driver_summary` reads it; the rating chain and era ratings do not.
+- **New mart columns:** `gap_evidence` (class T; insufficient / thin / gap / close / uncertain) and `traffic_sensitivity` (robust / not_robust / unmeasured). `traffic_sensitivity` is class **TRAFFIC** (Q5); by owner ruling of 2026-11-28 the card reads it only for the qualitative caveats `TRAFFIC_IMBALANCE_SENSITIVE` / `TRAFFIC_UNMEASURED` ("sensitive to measured traffic imbalance", not a cause). Three proximity counts and `gap_excl_traffic_discordant_s` are TRAFFIC and held.
+- **Interval.** The order-statistic CI is unchanged: nominal 95%, observed coverage about 91% on a split-race check (held-out 2023+: 90.7%). The card and policy require that disclosure, or that the range is not called 95%. Laps are autocorrelated (lag-1 about 0.24), and block-aware alternatives were not better calibrated.
+- **Evidence and open decisions:** [`_evidence/TX-34-2026-11-28/`](../_evidence/TX-34-2026-11-28/README.md), [`wi/TX-34`](../wi/TX-34-teammate-gap-traffic-and-interval.md). Q5 ruled 2026-11-28 (qualitative caveat only). Open, and deferred per the priorities at the top: the era and season `AIR_STATE_FILTER` re-audit.
+
+- **Fan-facing answer (2026-11-28, demo wrap-up).**
+  - The live answer is now one plain sentence plus the caveat: "On N comparable clean laps, X was G seconds per lap quicker than Y [card]. Traffic can affect this comparison, so treat it as an estimate, not a pure driver-skill score."
+  - "After the tyre adjustment" is said only when the card's `tyre_adjusted` is true. That flag is set when the export carries `gap_evidence`, which is post-TX-34 and therefore post-tyre-adjustment.
+  - The range is shown as "approximate"; the 91% coverage figure stays in the evidence and the policy, not in fan text.
+  - The traffic machinery the app keeps is only what the caveat needs: the always-on `TRAFFIC_IN_GAP`, plus the two qualitative flags. The dbt sensitivity columns, tests and evidence stay as built for lineage and audit.
 
 ### G4. Known pre-existing failures and unresolved risks (on main, not caused by 2B)
 

@@ -12,9 +12,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "teammate_gap_s",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "transform/models/marts/mart_race_driver_summary.sql:109 (= rating_s when a teammate exists); ax-07a-lineage-2026-11-07/lineage.md section 1",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "transform/models/marts/mart_race_driver_summary.sql:211 (= rating_s when a teammate exists); transform/models/intermediate/int_driver_race_paired_laps.sql:118-120 (lap eligibility), :22-30 (tyre term, traffic left in the delta)",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -22,9 +22,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "teammate_id",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "transform/models/marts/mart_race_driver_summary.sql:67-84 (picked by join on ratings, n_clean_laps tie-break)",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "transform/models/marts/mart_race_driver_summary.sql:150-160 (teammates CTE, picked by join on ratings), tie-break reads fct_lap_residuals.ml_eligible (mart_race_driver_summary.sql:59,74,181), built from decomposition magnitude checks, not air state",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -32,9 +32,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "ci_low",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "TX-01: order-statistic CI of the paired-lap median (int_driver_race_paired_laps, macros/median_ci_order_rank.sql); replaces the old lap_se_s CI that ax-07a-lineage-2026-11-07/lineage.md:27 found DA",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "TX-01: order-statistic CI of the paired-lap median (transform/models/intermediate/int_driver_race_paired_laps.sql, transform/models/marts/mart_race_driver_summary.sql:117,127; macros/median_ci_order_rank.sql); lap eligibility transform/models/intermediate/int_driver_race_paired_laps.sql:118-120",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -42,9 +42,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "ci_high",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "as ci_low",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "as ci_low (mart_race_driver_summary.sql:130)",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -52,9 +52,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "paired_lap_count",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "TX-01: COUNT of paired clean laps in int_driver_race_paired_laps",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "TX-01: COUNT of paired clean laps in int_driver_race_paired_laps (mart_race_driver_summary.sql:124,229); lap eligibility transform/models/intermediate/int_driver_race_paired_laps.sql:118-120",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -62,9 +62,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "rating_trust_label",
-      "class": "T-F",
-      "rule": "filter-only: int_lap_air_state reaches the value only through the rain filter COALESCE(e.rainfall_flag,FALSE)=FALSE joining int_track_evolution (int_driver_race_skill_loro.sql:156); no tax, no residual, no theta_air",
-      "evidence": "TX-01: CASE on paired_lap_count (suppressed < 6, thin < ok threshold)",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28.",
+      "evidence": "TX-01: CASE on paired_lap_count (suppressed < 6, thin < ok threshold) (transform/models/marts/mart_race_driver_summary.sql:229-234)",
       "kinds": [
         "race.teammate_gap"
       ]
@@ -72,9 +72,9 @@
     {
       "source": "mart_race_driver_summary",
       "column": "rating_s",
-      "class": "T-F",
-      "rule": "filter-only (as teammate_gap_s); read only to cross-check, not carried on a card",
-      "evidence": "ax-07a-lineage-2026-11-07/lineage.md section 1 row 1",
+      "class": "T",
+      "rule": "transform-only: lap eligibility is lap_time present + int_event_corrections.correction_weight = 1 + int_lap_rain_state.rainfall_flag = FALSE (stg_laps, stg_weather); tyre term compound_component_s from int_compound_cliff_predicted (no air-state ancestor); int_lap_air_state appears in the dbt ancestry only through sibling columns of int_lap_residual_decomposed that are not read. Traffic is not a filter; time lost in traffic is inside the gap (caveat TRAFFIC_IN_GAP). Re-verified 2026-11-28. Read only to cross-check, not carried on a card.",
+      "evidence": "transform/models/marts/mart_race_driver_summary.sql:205 (teammate_gap_s = rating_s when a teammate exists); transform/models/intermediate/int_driver_race_paired_laps.sql:118-120",
       "kinds": []
     },
     {
@@ -118,13 +118,71 @@
       "kinds": []
     },
     {
+      "source": "mart_race_driver_summary",
+      "column": "gap_evidence",
+      "class": "T",
+      "rule": "derived from paired_lap_count and the T order-statistic CI (ci_low/ci_high) only: insufficient (n<6), thin (n<12), gap (CI excludes 0), close (within var teammate_gap_close_halfspan_s = 0.20 s), uncertain. No traffic or air-state input. Same lap eligibility as the gap (transform-only).",
+      "evidence": "2026-11-28: CASE on paired_lap_count and the CI (transform/models/marts/mart_race_driver_summary.sql:340-349; transform/tests/assert_mart_race_traffic_sensitivity.sql)",
+      "kinds": [
+        "race.teammate_gap"
+      ]
+    },
+    {
+      "source": "mart_race_driver_summary",
+      "column": "traffic_sensitivity",
+      "class": "TRAFFIC",
+      "rule": "X/Y proximity measure (int_driver_race_paired_lap_traffic <- int_lap_physical_ahead, D2): a robustness flag on the measured traffic imbalance between the two drivers' paired laps. TRAFFIC under Q5. Owner ruling 2026-11-28: the live race.teammate_gap card may read it ONLY to emit the qualitative caveats TRAFFIC_IMBALANCE_SENSITIVE / TRAFFIC_UNMEASURED; it is never carried, projected or displayed as a value.",
+      "evidence": "2026-11-28: transform/models/marts/mart_race_driver_summary.sql:314-338; model int_driver_race_paired_lap_traffic.sql; transform/tests/assert_mart_race_traffic_sensitivity.sql",
+      "kinds": [
+        "race.teammate_gap"
+      ],
+      "permitted_use": "qualitative_caveat",
+      "policy_rules": [
+        "TRAFFIC_IMBALANCE_SENSITIVE",
+        "TRAFFIC_UNMEASURED"
+      ]
+    },
+    {
+      "source": "mart_race_driver_summary",
+      "column": "n_own_traffic_teammate_clear",
+      "class": "TRAFFIC",
+      "rule": "exposure counts / sensitivity median; held under Q5; not read by any card",
+      "evidence": "2026-11-28: transform/models/marts/mart_race_driver_summary.sql:178-181,310; transform/tests/assert_paired_lap_traffic_grain_and_unknown.sql",
+      "kinds": []
+    },
+    {
+      "source": "mart_race_driver_summary",
+      "column": "n_own_clear_teammate_traffic",
+      "class": "TRAFFIC",
+      "rule": "exposure counts / sensitivity median; held under Q5; not read by any card",
+      "evidence": "2026-11-28: transform/models/marts/mart_race_driver_summary.sql:182-185,312; transform/tests/assert_paired_lap_traffic_grain_and_unknown.sql",
+      "kinds": []
+    },
+    {
+      "source": "mart_race_driver_summary",
+      "column": "n_pairs_traffic_unknown",
+      "class": "TRAFFIC",
+      "rule": "exposure counts / sensitivity median; held under Q5; not read by any card",
+      "evidence": "2026-11-28: transform/models/marts/mart_race_driver_summary.sql:177,309; transform/tests/assert_paired_lap_traffic_grain_and_unknown.sql",
+      "kinds": []
+    },
+    {
+      "source": "mart_race_driver_summary",
+      "column": "gap_excl_traffic_discordant_s",
+      "class": "TRAFFIC",
+      "rule": "exposure counts / sensitivity median; held under Q5; not read by any card",
+      "evidence": "2026-11-28: transform/models/marts/mart_race_driver_summary.sql:314-317; transform/tests/assert_mart_race_traffic_sensitivity.sql",
+      "kinds": []
+    },
+    {
       "source": "stg_results",
       "column": "finish_position",
       "class": "T",
       "rule": "staging of Jolpica results; no air-state, tax, WC or ML upstream (dbt ls: stg_results has no model parents)",
       "evidence": "transform/models/staging/stg_results.sql",
       "kinds": [
-        "race.result"
+        "race.result",
+        "race.winner"
       ]
     },
     {
@@ -144,7 +202,8 @@
       "rule": "staging of Jolpica results; no air-state, tax, WC or ML upstream (dbt ls: stg_results has no model parents)",
       "evidence": "transform/models/staging/stg_results.sql",
       "kinds": [
-        "race.result"
+        "race.result",
+        "race.winner"
       ]
     },
     {
@@ -154,7 +213,8 @@
       "rule": "staging of Jolpica results; no air-state, tax, WC or ML upstream (dbt ls: stg_results has no model parents)",
       "evidence": "transform/models/staging/stg_results.sql",
       "kinds": [
-        "race.result"
+        "race.result",
+        "race.winner"
       ]
     },
     {
@@ -164,7 +224,8 @@
       "rule": "staging of Jolpica results; no air-state, tax, WC or ML upstream (dbt ls: stg_results has no model parents)",
       "evidence": "transform/models/staging/stg_results.sql",
       "kinds": [
-        "race.result"
+        "race.result",
+        "race.winner"
       ]
     },
     {
@@ -602,6 +663,46 @@
       "evidence": "transform/models/marts/mart_driver_season_summary.sql (ratings CTE, final SELECT); marts/schema.yml rating_se_s; ax-07a-lineage-2026-11-07/lineage.md section 1 and 3.2; AX-07b",
       "kinds": [
         "season.teammate_gap"
+      ]
+    },
+    {
+      "source": "fct_lap_residuals",
+      "column": "lap_time_s",
+      "class": "T",
+      "rule": "observed lap time and identity from stg_laps (rows are the valid timed laps; membership uses lap validity and tyre-model joins, none of them air-state); read only to pick the quickest lap, never the residual, tax or any component",
+      "evidence": "transform/models/marts/fct_lap_residuals.sql; transform/models/staging/stg_laps.sql (lap_time_s, is_deleted, is_accurate); 2026-11-28 check: published min lap equals the min over stg_laps valid laps in 170 of 172 races 2018-2025 (2018_14 and 2021_12 differ by coverage; 2026 is unpublished)",
+      "kinds": [
+        "race.fastest_lap"
+      ]
+    },
+    {
+      "source": "fct_lap_residuals",
+      "column": "lap_number",
+      "class": "T",
+      "rule": "observed lap time and identity from stg_laps (rows are the valid timed laps; membership uses lap validity and tyre-model joins, none of them air-state); read only to pick the quickest lap, never the residual, tax or any component",
+      "evidence": "transform/models/marts/fct_lap_residuals.sql; transform/models/staging/stg_laps.sql (lap_time_s, is_deleted, is_accurate); 2026-11-28 check: published min lap equals the min over stg_laps valid laps in 170 of 172 races 2018-2025 (2018_14 and 2021_12 differ by coverage; 2026 is unpublished)",
+      "kinds": [
+        "race.fastest_lap"
+      ]
+    },
+    {
+      "source": "fct_lap_residuals",
+      "column": "driver_id",
+      "class": "T",
+      "rule": "observed lap time and identity from stg_laps (rows are the valid timed laps; membership uses lap validity and tyre-model joins, none of them air-state); read only to pick the quickest lap, never the residual, tax or any component",
+      "evidence": "transform/models/marts/fct_lap_residuals.sql; transform/models/staging/stg_laps.sql (lap_time_s, is_deleted, is_accurate); 2026-11-28 check: published min lap equals the min over stg_laps valid laps in 170 of 172 races 2018-2025 (2018_14 and 2021_12 differ by coverage; 2026 is unpublished)",
+      "kinds": [
+        "race.fastest_lap"
+      ]
+    },
+    {
+      "source": "fct_lap_residuals",
+      "column": "constructor_id",
+      "class": "T",
+      "rule": "observed lap time and identity from stg_laps (rows are the valid timed laps; membership uses lap validity and tyre-model joins, none of them air-state); read only to pick the quickest lap, never the residual, tax or any component",
+      "evidence": "transform/models/marts/fct_lap_residuals.sql; transform/models/staging/stg_laps.sql (lap_time_s, is_deleted, is_accurate); 2026-11-28 check: published min lap equals the min over stg_laps valid laps in 170 of 172 races 2018-2025 (2018_14 and 2021_12 differ by coverage; 2026 is unpublished)",
+      "kinds": [
+        "race.fastest_lap"
       ]
     }
   ]

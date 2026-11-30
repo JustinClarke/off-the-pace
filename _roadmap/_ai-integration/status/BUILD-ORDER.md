@@ -54,9 +54,9 @@ Dirty air is held because the car-ahead field is internal only (`assert_car_ahea
 
 <!-- BEGIN GENERATED TASKS -- do not hand-edit; `board.py --write-order` -->
 
-_Generated from [`build-log.json`](build-log.json) at `updated: 2026-11-19T12:59:00+04:00`. Run `python3 _roadmap/_ai-integration/status/board.py --write-order` after any edit to the log._
+_Generated from [`build-log.json`](build-log.json) at `updated: 2026-11-30T12:40:00+04:00`. Run `python3 _roadmap/_ai-integration/status/board.py --write-order` after any edit to the log._
 
-**58 live items** (5 blocked). The pointer is on **TX-15** — that is the one to run next; the rest of the order is what becomes runnable after it, with anything waiting on one of your rulings sorted behind the work that isn't. 42 terminal items are finished and not listed here — run `board.py` for the per-group view, or read their `closed` field in [`build-log.json`](build-log.json).
+**59 live items** (5 blocked). The pointer is on **TX-15** — that is the one to run next; the rest of the order is what becomes runnable after it, with anything waiting on one of your rulings sorted behind the work that isn't. 42 terminal items are finished and not listed here — run `board.py` for the per-group view, or read their `closed` field in [`build-log.json`](build-log.json).
 
 #### 1. Transform close (data honesty) (29)
 
@@ -92,7 +92,7 @@ _Fix the numbers the assistant would otherwise quote wrongly._
 | 26 | [DM-02](../wi/TX-30-transform-honesty-sweep.md) int_constructor_structural_pace: no-estimate… | SPEC | DM-01 | — |
 | 27 | [DM-03](../wi/TX-30-transform-honesty-sweep.md) Carry constructor_pace_is_filled through… | SPEC | DM-02 | — |
 | 28 | [TX-31](../wi/TX-31-restart-lap-labels.md) Restart laps tagged green while the safety… | SPEC | TX-30 | — |
-| 38 | [DM-07](../wi/TX-30-transform-honesty-sweep.md) Inert SE fills (era rating, structural… | SPEC | DM-02 | — |
+| 39 | [DM-07](../wi/TX-30-transform-honesty-sweep.md) Inert SE fills (era rating, structural… | SPEC | DM-02 | — |
 
 #### 2. Launch of the assistant (AI work) (7)
 
@@ -100,13 +100,13 @@ _Pages and cards for the new data, then the assistant core, worker, eval and dra
 
 | # | Item | Stage | Waits on | Owner decision |
 | ---: | :--- | :--- | :--- | :--- |
-| 33 | [AP-09](../wi/AP-09-new-data-pages.md) App pages for the new measured marts… | SPEC | TX-23, TX-26, TX-27, TX-30, AUD-04 | — |
-| 34 | [AP-10](../wi/AP-10-season-2026-results.md) 2026 season results and race recaps page… | SPEC | AP-09 | — |
-| 36 | [AX-28](../wi/AX-28-new-data-cards.md) Card kinds and qv_* query views for the new… | SPEC | AP-09, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
-| 42 | [AX-10](../wi/AX-10.md) Assistant core v2: dispatcher for the 7… | MEASURED | TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
-| 43 | [AX-12](../wi/AX-12.md) Worker v2: one ticket per question… | MEASURED | TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
-| 44 | [AX-13](../wi/AX-13.md) Analyst eval v2: questions per class… | MEASURED | AX-10, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
-| 45 | [AX-14](../wi/AX-14.md) Chat drawer with render-time grounding and… | MEASURED | AX-10, AX-12, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
+| 34 | [AP-09](../wi/AP-09-new-data-pages.md) App pages for the new measured marts… | SPEC | TX-23, TX-26, TX-27, TX-30, AUD-04 | — |
+| 35 | [AP-10](../wi/AP-10-season-2026-results.md) 2026 season results and race recaps page… | SPEC | AP-09 | — |
+| 37 | [AX-28](../wi/AX-28-new-data-cards.md) Card kinds and qv_* query views for the new… | SPEC | AP-09, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
+| 43 | [AX-10](../wi/AX-10.md) Assistant core v2: dispatcher for the 7… | MEASURED | TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
+| 44 | [AX-12](../wi/AX-12.md) Worker v2: one ticket per question… | MEASURED | TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
+| 45 | [AX-13](../wi/AX-13.md) Analyst eval v2: questions per class… | MEASURED | AX-10, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
+| 46 | [AX-14](../wi/AX-14.md) Chat drawer with render-time grounding and… | MEASURED | AX-10, AX-12, TX-29, TX-30, TX-23, TX-26, TX-27, TX-28, TX-31 | — |
 
 #### 3. New data features (4)
 
@@ -114,10 +114,10 @@ _New measured sources into staging and marts._
 
 | # | Item | Stage | Waits on | Owner decision |
 | ---: | :--- | :--- | :--- | :--- |
-| 30 | [TX-23](../wi/TX-23-quali-corner-skill.md) Qualifying telemetry into a separate… | SPEC | TX-30 | — |
-| 31 | [TX-26](../wi/TX-26-race-control-detail.md) Race-control detail (blue flags… | SPEC | TX-30 | — |
-| 32 | [TX-27](../wi/TX-27-jolpica-pit-crosscheck.md) Jolpica pit_stops as an independent… | MEASURED | TX-30 | — |
-| 35 | [TX-28](../wi/TX-28-raw-channels.md) Raw pos_data and car_data (telemetry_full)… | SPEC | TX-30 | — |
+| 31 | [TX-23](../wi/TX-23-quali-corner-skill.md) Qualifying telemetry into a separate… | SPEC | TX-30 | — |
+| 32 | [TX-26](../wi/TX-26-race-control-detail.md) Race-control detail (blue flags… | SPEC | TX-30 | — |
+| 33 | [TX-27](../wi/TX-27-jolpica-pit-crosscheck.md) Jolpica pit_stops as an independent… | MEASURED | TX-30 | — |
+| 36 | [TX-28](../wi/TX-28-raw-channels.md) Raw pos_data and car_data (telemetry_full)… | SPEC | TX-30 | — |
 
 #### 4. Launch (2)
 
@@ -125,31 +125,32 @@ _Freeze the snapshot, then the owner switches the assistant on._
 
 | # | Item | Stage | Waits on | Owner decision |
 | ---: | :--- | :--- | :--- | :--- |
-| 46 | [AX-19](../wi/AX-19.md) Freeze: snapshot of manifest version, card… | SPEC | AX-13, AX-14 | — |
-| 47 | [AX-20](../wi/AX-20.md) Launch run through the real drawer and… | SPEC | AX-19 | — |
+| 47 | [AX-19](../wi/AX-19.md) Freeze: snapshot of manifest version, card… | SPEC | AX-13, AX-14 | — |
+| 48 | [AX-20](../wi/AX-20.md) Launch run through the real drawer and… | SPEC | AX-19 | — |
 
-#### 5. Held or after launch (16)
+#### 5. Held or after launch (17)
 
 _Dirty air, ML, uncertainty and the ghost chain; all wait on launch or a ruling._
 
 | # | Item | Stage | Waits on | Owner decision |
 | ---: | :--- | :--- | :--- | :--- |
-| 29 | [AUD-15](../wi/AUD-00-model-triage.md) Audit ML features and the degradation… | SPEC | AUD-11, AUD-03 | — |
-| 37 | [DM-05](../wi/TX-30-transform-honesty-sweep.md) Ghost chain: interaction and deg-sensitivity… | SPEC | DM-03 | HD20 |
-| 39 | [TX-09](../wi/TX-09.md) Refit the degradation-envelope isotonic file | BLOCKED | — | XM |
-| 40 | [TX-32](../wi/TX-32-cliff-onset-two-part.md) Constructor cliff onset: split… | SPEC | TX-30, TX-29, DM-05 | HD29, HD30, HD31, HD32, HD33, HD34 |
-| 41 | [AP-11](../wi/AP-11-quali-segment-flag.md) Qualifying segments flag in the app: say… | SPEC | TX-30 | — |
-| 48 | [AX-24](../wi/AX-24-car-ahead-off-published.md) No published number depends on DriverAhead… | SPEC | AX-20 | — |
-| 49 | [DM-04](../wi/TX-30-transform-honesty-sweep.md) Dirty air: rebuild air state on proximity… | SPEC | AX-20, AX-24, DM-03 | — |
-| 50 | [AX-23](../wi/AX-23-dirty-air-off-surface.md) Take dirty-air cost off the product surface… | SPEC | AX-20 | — |
-| 51 | [AX-26](../wi/AX-26-held-wording-and-tax-label.md) Held-card wording and the unvalidated label… | SPEC | AX-20 | — |
-| 52 | [AX-15b](../wi/AX-15b.md) Make the dirty-air-dependent cards live once… | BLOCKED | TX-17, TX-18, AX-20 | XW |
-| 53 | [AX-16](../wi/AX-16.md) Traffic-cost cards from the wake-calibration… | BLOCKED | AX-15b, AX-20 | XW |
-| 54 | [DM-06](../wi/TX-30-transform-honesty-sweep.md) ML-only zeros: drift_s_per_lap, quali SE… | SPEC | AX-20, TX-29, AUD-15 | — |
-| 55 | [ML-01](../wi/ML-01-retrain-2018-2024.md) Retrain models on 2018-2024 and score 2025… | SPEC | AX-20, TX-29 | — |
-| 56 | [AX-17](../wi/AX-17.md) ML cards: prediction bands, in-envelope… | BLOCKED | ML-01 | XM |
-| 57 | [AX-18](../wi/AX-18.md) Pit-call verdict cards with the measured… | BLOCKED | AX-17 | XM |
-| 58 | [UNC-01](../wi/UNC-01-uncertainty-methodology.md) Uncertainty methodology for constructor… | SPEC | AX-20, AX-24 | — |
+| 29 | [TX-33](../wi/TX-33-int-track-evolution-closure.md) int_track_evolution: rainfall source, slope… | MEASURED | TX-30 | — |
+| 30 | [AUD-15](../wi/AUD-00-model-triage.md) Audit ML features and the degradation… | SPEC | AUD-11, AUD-03 | — |
+| 38 | [DM-05](../wi/TX-30-transform-honesty-sweep.md) Ghost chain: interaction and deg-sensitivity… | SPEC | DM-03 | HD20 |
+| 40 | [TX-09](../wi/TX-09.md) Refit the degradation-envelope isotonic file | BLOCKED | — | XM |
+| 41 | [TX-32](../wi/TX-32-cliff-onset-two-part.md) Constructor cliff onset: split… | SPEC | TX-30, TX-29, DM-05 | HD29, HD30, HD31, HD32, HD33, HD34 |
+| 42 | [AP-11](../wi/AP-11-quali-segment-flag.md) Qualifying segments flag in the app: say… | SPEC | TX-30 | — |
+| 49 | [AX-24](../wi/AX-24-car-ahead-off-published.md) No published number depends on DriverAhead… | SPEC | AX-20 | — |
+| 50 | [DM-04](../wi/TX-30-transform-honesty-sweep.md) Dirty air: rebuild air state on proximity… | SPEC | AX-20, AX-24, DM-03 | — |
+| 51 | [AX-23](../wi/AX-23-dirty-air-off-surface.md) Take dirty-air cost off the product surface… | SPEC | AX-20 | — |
+| 52 | [AX-26](../wi/AX-26-held-wording-and-tax-label.md) Held-card wording and the unvalidated label… | SPEC | AX-20 | — |
+| 53 | [AX-15b](../wi/AX-15b.md) Make the dirty-air-dependent cards live once… | BLOCKED | TX-17, TX-18, AX-20 | XW |
+| 54 | [AX-16](../wi/AX-16.md) Traffic-cost cards from the wake-calibration… | BLOCKED | AX-15b, AX-20 | XW |
+| 55 | [DM-06](../wi/TX-30-transform-honesty-sweep.md) ML-only zeros: drift_s_per_lap, quali SE… | SPEC | AX-20, TX-29, AUD-15 | — |
+| 56 | [ML-01](../wi/ML-01-retrain-2018-2024.md) Retrain models on 2018-2024 and score 2025… | SPEC | AX-20, TX-29 | — |
+| 57 | [AX-17](../wi/AX-17.md) ML cards: prediction bands, in-envelope… | BLOCKED | ML-01 | XM |
+| 58 | [AX-18](../wi/AX-18.md) Pit-call verdict cards with the measured… | BLOCKED | AX-17 | XM |
+| 59 | [UNC-01](../wi/UNC-01-uncertainty-methodology.md) Uncertainty methodology for constructor… | SPEC | AX-20, AX-24 | — |
 
 ### Which model to run it on
 
@@ -176,6 +177,11 @@ Recorded per item in the log, not chosen at the keyboard, so the choice is revie
 - **HD32** (blocks `TX-32`) — cliff_onset_shift_laps is clipped to +/-3 laps; the published range is -0.68 to +1.12, so it never binds (max…
 - **HD33** (blocks `TX-32`) — Admit an as-of version of method A (fitted only on races strictly before the predicted race, passes…
 - **HD34** (blocks `TX-32`) — Method B's ghost term is (B_host - B_ego) * LEAST(laps_past_onset, H)
+- **HD35** (blocks `TX-33`) — fct_lap_residuals.ml_eligible still includes 6,577 non-measured laps (2,179 NO_CELL, 4,398 THIN_CELL)
+- **HD36** (blocks nothing) — Four ML tests fail, and all four also fail on the unchanged HEAD, so none is caused by TX-33
+- **HD37** (blocks `TX-33`) — transform/tests/model_hashes.baseline.json (161,040 rows against 161,406 now) and…
+- **HD38** (blocks `TX-33`) — app/src/features/driver-workload/queries.ts:34 filters on is_training_eligible, so 168 of 171 driver-seasons…
+- **HD39** (blocks nothing) — Two of the three changed CI baseline hashes (fct_lap_residuals, int_lap_residual_decomposed) came from the…
 
 ### Watch list — kept an eye on, not tasks and not rulings
 

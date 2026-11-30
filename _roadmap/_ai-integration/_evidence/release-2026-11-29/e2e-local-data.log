@@ -1,0 +1,179 @@
+cd app && pnpm build && pnpm exec playwright test
+$ node scripts/copy-runtime-assets.mjs
+  ✅  DuckDB-Wasm: 2 files → public/duckdb
+  ✅  ONNX Runtime Web: 2 files → public/ort
+$ tsc -b && vite build
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:87:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 1713 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                   2.54 kB │ gzip:   0.87 kB
+dist/assets/index-DMMld99z.css                   56.21 kB │ gzip:  10.90 kB
+dist/assets/aerodynamics-C7endDjL.js              0.05 kB │ gzip:   0.07 kB
+dist/assets/constructors-C7endDjL.js              0.05 kB │ gzip:   0.07 kB
+dist/assets/deep-dives-C7endDjL.js                0.05 kB │ gzip:   0.07 kB
+dist/assets/drivers-C7endDjL.js                   0.05 kB │ gzip:   0.07 kB
+dist/assets/ghost-car-C7endDjL.js                 0.05 kB │ gzip:   0.07 kB
+dist/assets/lap-decomposition-C7endDjL.js         0.05 kB │ gzip:   0.07 kB
+dist/assets/ml-C7endDjL.js                        0.05 kB │ gzip:   0.07 kB
+dist/assets/race-craft-C7endDjL.js                0.05 kB │ gzip:   0.07 kB
+dist/assets/tyre-strategy-C7endDjL.js             0.05 kB │ gzip:   0.07 kB
+dist/assets/graphicalItemSelectors-Ce9bKyPK.js    0.19 kB │ gzip:   0.12 kB
+dist/assets/fanCompounds-ITdjNy03.js              0.31 kB │ gzip:   0.25 kB
+dist/assets/career-twin-WHDeh-jd.js               0.34 kB │ gzip:   0.24 kB
+dist/assets/dna-clusters-yuRE6zp5.js              0.34 kB │ gzip:   0.25 kB
+dist/assets/waterfallBars-Cp-suOtd.js             0.34 kB │ gzip:   0.23 kB
+dist/assets/lap-chart-C09xQjPd.js                 0.34 kB │ gzip:   0.25 kB
+dist/assets/telemetry-fingerprint-CKwKKwI_.js     0.35 kB │ gzip:   0.25 kB
+dist/assets/chartStore-BqhsoH5L.js                0.42 kB │ gzip:   0.25 kB
+dist/assets/csv-VMITqOYb.js                       0.49 kB │ gzip:   0.35 kB
+dist/assets/tooltipContext-CnnkVO9W.js            0.50 kB │ gzip:   0.27 kB
+dist/assets/manifest-DOX_XcWj.js                  0.55 kB │ gzip:   0.31 kB
+dist/assets/compound-CxtOcVFz.js                  0.70 kB │ gzip:   0.29 kB
+dist/assets/tokens-1HgaiUwg.js                    0.70 kB │ gzip:   0.45 kB
+dist/assets/overtakes-DEMenL3y.js                 0.72 kB │ gzip:   0.43 kB
+dist/assets/leader-D6f5BDw3.js                    0.75 kB │ gzip:   0.42 kB
+dist/assets/drs-CdHrSKwQ.js                       0.77 kB │ gzip:   0.45 kB
+dist/assets/pass-location-aJk_T7wP.js             0.79 kB │ gzip:   0.47 kB
+dist/assets/ers-short-shift-CGltjog6.js           0.79 kB │ gzip:   0.46 kB
+dist/assets/manifest-WI4wci5d.js                  0.79 kB │ gzip:   0.43 kB
+dist/assets/management-map-BV3cDmZ6.js            0.84 kB │ gzip:   0.49 kB
+dist/assets/racing-line-BVdajIAb.js               0.85 kB │ gzip:   0.49 kB
+dist/assets/edge-cases-G11cY6z6.js                0.89 kB │ gzip:   0.51 kB
+dist/assets/observability-D4cpYmOg.js             0.92 kB │ gzip:   0.58 kB
+dist/assets/corner-taxonomy-C_rCHvGf.js           0.93 kB │ gzip:   0.53 kB
+dist/assets/provenance-BPwP2DBG.js                0.95 kB │ gzip:   0.55 kB
+dist/assets/story-BWuJqUe1.js                     0.96 kB │ gzip:   0.55 kB
+dist/assets/useRaceOptions-CQ71pL6Q.js            1.00 kB │ gzip:   0.54 kB
+dist/assets/stewarding-COU68P0c.js                1.01 kB │ gzip:   0.59 kB
+dist/assets/cliffEstimate-B7TsIP3j.js             1.14 kB │ gzip:   0.58 kB
+dist/assets/circuitNames-8jWOvWWt.js              1.20 kB │ gzip:   0.57 kB
+dist/assets/preload-helper-BLdHbfdN.js            1.51 kB │ gzip:   0.79 kB
+dist/assets/transform-Dy7fijLA.js                 1.82 kB │ gzip:   0.88 kB
+dist/assets/RankedTable-1Rod-dtO.js               1.91 kB │ gzip:   1.03 kB
+dist/assets/queries-BQNRctHk.js                   2.00 kB │ gzip:   0.92 kB
+dist/assets/tryOptions-BzxSQT3L.js                2.03 kB │ gzip:   0.99 kB
+dist/assets/PillarIndex-DgV4NXkq.js               2.88 kB │ gzip:   1.24 kB
+dist/assets/Scatter-O60m95sy.js                   3.27 kB │ gzip:   1.32 kB
+dist/assets/ChartCard-1OlE7Hpx.js                 3.68 kB │ gzip:   1.49 kB
+dist/assets/QuantileFanChart-BNrqvhBH.js          3.74 kB │ gzip:   1.38 kB
+dist/assets/queries-BwGmRsyb.js                   4.13 kB │ gzip:   1.24 kB
+dist/assets/ReferenceLine-D6Ci5JKc.js             4.29 kB │ gzip:   1.78 kB
+dist/assets/Symbols-h0YExnTY.js                   4.42 kB │ gzip:   1.88 kB
+dist/assets/queries-CUmNq4H7.js                   4.48 kB │ gzip:   1.68 kB
+dist/assets/queries-DADok95s.js                   4.98 kB │ gzip:   1.64 kB
+dist/assets/CartesianGrid-DwsB4FgW.js             6.88 kB │ gzip:   2.49 kB
+dist/assets/jsx-runtime-B2DQnnhc.js               8.17 kB │ gzip:   3.16 kB
+dist/assets/web-vitals-viX3FQND.js                8.62 kB │ gzip:   3.22 kB
+dist/assets/synthetic-teammate-CvhLUc4Q.js        9.90 kB │ gzip:   3.75 kB
+dist/assets/Legend-DFLZgr8o.js                    9.93 kB │ gzip:   3.62 kB
+dist/assets/team-averages-BJnkbgpc.js            10.06 kB │ gzip:   3.60 kB
+dist/assets/wet-race-CZY1hPH9.js                 10.46 kB │ gzip:   3.99 kB
+dist/assets/era-translator-CPtn8MPs.js           10.74 kB │ gzip:   3.86 kB
+dist/assets/driver-consistency-Brltb-K-.js       11.10 kB │ gzip:   4.30 kB
+dist/assets/how-it-works-B9uP-F2h.js             11.26 kB │ gzip:   3.62 kB
+dist/assets/track-evolution-BOYw5-2v.js          11.47 kB │ gzip:   4.21 kB
+dist/assets/ScatterChart-Cbj7sjox.js             11.50 kB │ gzip:   4.23 kB
+dist/assets/roadmap-DdQSAIoj.js                  11.78 kB │ gzip:   4.02 kB
+dist/assets/circuit-interaction-RV7RK4Dg.js      11.91 kB │ gzip:   4.66 kB
+dist/assets/workload-BeETTITf.js                 12.33 kB │ gzip:   4.71 kB
+dist/assets/data-quality-audit-BvFR1gsi.js       12.56 kB │ gzip:   4.71 kB
+dist/assets/field-pace-curve-QKzSqzZV.js         12.82 kB │ gzip:   4.91 kB
+dist/assets/circuit-affinity-CPcOBf18.js         12.85 kB │ gzip:   4.73 kB
+dist/assets/tyre-recovery-forecast-DxefIdJV.js   13.30 kB │ gzip:   5.06 kB
+dist/assets/corner-phase-skill-CFcsaXkE.js       13.32 kB │ gzip:   5.20 kB
+dist/assets/dirty-air-CZ8FnrMg.js                13.41 kB │ gzip:   4.93 kB
+dist/assets/degradation-B3AdLsQ-.js              14.01 kB │ gzip:   5.40 kB
+dist/assets/ComposedChart-DAEms6Kw.js            14.03 kB │ gzip:   5.06 kB
+dist/assets/quali-vs-race-K90irGuT.js            14.03 kB │ gzip:   5.05 kB
+dist/assets/structural-pace-7puafkyi.js          14.10 kB │ gzip:   5.21 kB
+dist/assets/sector-decomposition-DGJLjEgo.js     14.24 kB │ gzip:   5.43 kB
+dist/assets/championship-CcSfjR0G.js             15.79 kB │ gzip:   5.71 kB
+dist/assets/party-mode-CabABlUQ.js               15.89 kB │ gzip:   5.75 kB
+dist/assets/pit-strategy-DIbo1ETT.js             16.05 kB │ gzip:   6.11 kB
+dist/assets/query-DweyeMgD.js                    16.48 kB │ gzip:   5.56 kB
+dist/assets/Line-p6h7aTgJ.js                     16.59 kB │ gzip:   5.27 kB
+dist/assets/lap-map-Kf87DEzw.js                  16.80 kB │ gzip:   6.08 kB
+dist/assets/race-lost-JrZV5iJ1.js                18.27 kB │ gzip:   6.58 kB
+dist/assets/BarChart-CoPeyWQ7.js                 19.97 kB │ gzip:   6.74 kB
+dist/assets/lap-waterfall-D9ggh81P.js            20.12 kB │ gzip:   6.38 kB
+dist/assets/fan-B7ShDZRO.js                      20.90 kB │ gzip:   5.94 kB
+dist/assets/tyre-cliff-survival-CE0e2BGu.js      21.43 kB │ gzip:   7.78 kB
+dist/assets/ghost-race-standings-BuYLM5QD.js     21.52 kB │ gzip:   7.48 kB
+dist/assets/era-ratings-timeline-Ct4e6BTr.js     22.51 kB │ gzip:   7.83 kB
+dist/assets/useQuery-DrzCVtQq.js                 23.16 kB │ gzip:   7.76 kB
+dist/assets/charts-D1bPLjSW.js                   24.31 kB │ gzip:   7.51 kB
+dist/assets/hidden-performance-CrXj7CxE.js       25.32 kB │ gzip:   8.00 kB
+dist/assets/race-control-B77iS3S2.js             26.01 kB │ gzip:   8.28 kB
+dist/assets/model-metrics-r6gk8nDF.js            27.99 kB │ gzip:   9.07 kB
+dist/assets/blind-test-scoreboard-CPzGS_Vj.js    28.04 kB │ gzip:   9.39 kB
+dist/assets/runtime-C6_aZ2fC.js                  93.29 kB │ gzip:  28.66 kB
+dist/assets/degradation-simulator-oZLUmemL.js   117.04 kB │ gzip:  37.52 kB
+dist/assets/react-dom-BkoKoSYd.js               132.63 kB │ gzip:  43.03 kB
+dist/assets/client-HQqdY-B1.js                  194.64 kB │ gzip:  45.41 kB
+dist/assets/AssistantLauncher-BsQQzf3-.js       194.76 kB │ gzip:  57.11 kB
+dist/assets/CartesianChart-DgK7fxys.js          331.96 kB │ gzip:  97.30 kB
+dist/assets/index-DOyGuFUB.js                   555.62 kB │ gzip: 180.50 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.28s
+[WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+[WebServer]   - `__dirname` (vite.config.ts:87:25). Use `import.meta.dirname` instead
+[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+Running 17 tests using 6 workers
+
+  -   1 [chromium] › e2e/assistant-launch.e2e.ts:34:3 › launch run (real Worker) › a T question: the answer has marked numbers that link to pages, and no struck number
+  -   2 [chromium] › e2e/assistant-launch.e2e.ts:54:3 › launch run (real Worker) › a held-class question: a refusal that names its reason, and no number from a held card
+  -   3 [chromium] › e2e/card-render.e2e.ts:34:1 › race-lost renders the headless component totals (4 dp)
+  -   4 [chromium] › e2e/card-render.e2e.ts:41:1 › era ratings timeline renders the headless ratings and CIs (4 dp CSV)
+  -   5 [chromium] › e2e/card-render.e2e.ts:54:1 › pit-gantt renders the headless stints (laps)
+  -   6 [chromium] › e2e/query-builder.e2e.ts:15:1 › query_data runs on the real engine, and a cancelled query leaves a usable connection
+  ✓  11 [chromium] › e2e/smoke.e2e.ts:8:3 › app shell › home page loads and renders the brand (1.7s)
+  ✓   7 [chromium] › e2e/identity.e2e.ts:7:1 › the additive-identity waterfall loads and renders its chart (2.9s)
+  ✓  12 [chromium] › e2e/smoke.e2e.ts:19:3 › app shell › client-side navigation into a data route works (1.4s)
+  ✓   9 [chromium] › e2e/duckdb-query.e2e.ts:7:1 › DuckDB-wasm initialises and a real query renders a table (3.8s)
+  ✓  10 [chromium] › e2e/card-links.e2e.ts:40:3 › card links (AX-03) › race-lost: race and driver selected (4.0s)
+  ✓  13 [chromium] › e2e/card-links.e2e.ts:48:3 › card links (AX-03) › waterfall: integer round plus season, driver highlighted (2.5s)
+  ✓  14 [chromium] › e2e/card-links.e2e.ts:56:3 › card links (AX-03) › pit-gantt: race_id selected (2.6s)
+  ✓  15 [chromium] › e2e/card-links.e2e.ts:63:3 › card links (AX-03) › degradation: race selected (1.9s)
+  ✓  16 [chromium] › e2e/card-links.e2e.ts:70:3 › card links (AX-03) › survival: race_id and compound selected (4.5s)
+  ✓  17 [chromium] › e2e/card-links.e2e.ts:79:3 › card links (AX-03) › the race key survives mount on every race page (?season=<yyyy>&race=<race>) (4.9s)
+  ✘   8 [chromium] › e2e/onnx-inference.e2e.ts:8:1 › onnxruntime-web warms a session and serves an inference (1.3m)
+
+
+  1) [chromium] › e2e/onnx-inference.e2e.ts:8:1 › onnxruntime-web warms a session and serves an inference 
+
+    TimeoutError: page.waitForFunction: Timeout 75000ms exceeded.
+
+       at _helpers.ts:23
+
+      21 |   timeout = 75_000,
+      22 | ): Promise<number> {
+    > 23 |   const handle = await page.waitForFunction(
+         |                             ^
+      24 |     (markName) => {
+      25 |       const marks = (window as unknown as { __OTP_PERF__?: PerfMark[] }).__OTP_PERF__ ?? []
+      26 |       const hit = marks.find((m) => m.name === markName && Number.isFinite(m.value))
+        at waitForPerfMark (<repo>/app/e2e/_helpers.ts:23:29)
+        at <repo>/app/e2e/onnx-inference.e2e.ts:19:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/onnx-inference.e2e.ts-onnx-8e95a-ion-and-serves-an-inference-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/onnx-inference.e2e.ts-onnx-8e95a-ion-and-serves-an-inference-chromium/error-context.md
+
+  1 failed
+    [chromium] › e2e/onnx-inference.e2e.ts:8:1 › onnxruntime-web warms a session and serves an inference 
+  6 skipped
+  10 passed (1.3m)
+make: *** [app-e2e] Error 1

@@ -22,3 +22,6 @@ playwright-report/
 playwright/.cache/
 .lighthouseci/
 coverage/
+
+# Race replay export (scripts/export_replay.py): large binaries, regenerated from Bronze
+public/data/replay/

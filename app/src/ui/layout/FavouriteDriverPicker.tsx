@@ -1,6 +1,7 @@
 // "Your driver" picker: a compact chip on the right of the BreadcrumbBar. Opens a searchable list with the
 // selected season's grid first, then everyone else, and a clear option. Icon-only below sm so the bar stays
 // tight at 360px. The roster loads only when opened (no engine start just for the chip).
+import { isReplayPath } from '../../features/replay/path'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useFilters } from '../../state/FilterContext'
@@ -41,7 +42,7 @@ export default function FavouriteDriverPicker() {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
   }, [open])
 
-  if (NO_ENGINE.has(pathname)) return null
+  if (NO_ENGINE.has(pathname) || isReplayPath(pathname)) return null
 
   const pick = (code: string | null) => { setFavourite(code); setOpen(false); setQ('') }
   const first = grid[0] ?? others[0]

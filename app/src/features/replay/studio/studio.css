@@ -1,0 +1,177 @@
+/* The owner's notes panel. Dev server only. Quiet: it sits beside a television in a dark room. */
+.rp-st { grid-area: stage; align-self: end; justify-self: end; z-index: 5; width: var(--rail); margin: 0 16px 12px 0; padding: 4px 10px 6px; display: flex; flex-direction: column; background: var(--rp-1); border: 1px solid var(--rp-line-2); border-radius: var(--rp-radius); font-size: 14px; min-height: 0; }
+/* Shut, it takes the foot of the story column; the card above keeps its place. */
+.rp-watch:has(> .rp-st:not([data-open])) .rp-rail { bottom: 158px; }
+.rp-watch:has(> .rp-st:not([data-open]) > .rp-st-last) .rp-rail { bottom: 204px; }
+.rp-watch:has(> .rp-st:not([data-open])) .rp-log { display: none; }
+/* A warning takes the story's place instead of cutting through it. */
+.rp-watch:has(> .rp-st:not([data-open]) .rp-st-float > *) .rp-rail { visibility: hidden; }
+.rp-st kbd { font-family: var(--rp-mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--rp-line-2); border-radius: 4px; white-space: nowrap; }
+
+.rp-st-top { display: flex; align-items: center; justify-content: space-between; margin-right: -6px; }
+.rp-st-save { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--rp-dim); }
+.rp-st-save i { width: 8px; height: 8px; border-radius: 50%; background: var(--rp-dim); }
+.rp-st-save[data-state='saved'] i { background: var(--rp-green); }
+.rp-st-save[data-state='offline'] { color: var(--rp-amber); }
+.rp-st-save[data-state='offline'] i { background: var(--rp-amber); }
+.rp-st-save[data-state='refused'], .rp-st-save[data-state='damaged'] { color: #ff7a85; }
+.rp-st-save[data-state='refused'] i, .rp-st-save[data-state='damaged'] i { background: var(--rp-red); }
+.rp-root .rp-st-toggle { padding: 0 8px; font-size: 14px; }
+.rp-st-toggle b { min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--rp-amber); color: #120c00; font-size: 12px; line-height: 20px; }
+
+/* capture */
+.rp-st-capture { display: flex; gap: 6px; margin-top: 2px; }
+.rp-st textarea, .rp-st input, .rp-st select { font: inherit; font-size: 15px; color: var(--rp-text); background: var(--rp-0); border: 1px solid var(--rp-line-2); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; min-height: 40px; }
+.rp-st textarea { resize: none; display: block; line-height: 1.35; }
+.rp-st select { width: auto; padding-right: 4px; cursor: pointer; }
+.rp-st ::placeholder { color: var(--rp-dim); opacity: 1; }
+.rp-root .rp-st :is(input, textarea, select):focus-visible { outline: 2px solid var(--drv); outline-offset: 0; border-radius: 6px; }
+/* One line until there is more to show. Where field-sizing is unknown, the row count from the panel does. */
+.rp-st-capture textarea { height: auto; field-sizing: content; max-height: 98px; }
+.rp-root .rp-st-pin { padding: 0 10px; min-width: 48px; align-self: flex-start; }
+/* The pin just made: one line, read left to right as when, which lap, whose car. */
+.rp-root .rp-st-last { --pin: var(--drv); display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; margin-top: 6px; padding: 0 8px 0 10px; border-radius: 6px; background: var(--rp-2); box-shadow: inset 3px 0 0 var(--pin); white-space: nowrap; font-size: 15px; color: var(--rp-text-2); animation: rp-st-in 0.35s var(--rp-ease); }
+.rp-root .rp-st-last:hover { background: var(--rp-3); color: var(--rp-text); }
+.rp-st-last b { font-size: 17px; font-weight: 600; color: var(--rp-text); }
+.rp-st-car { margin-left: auto; font-weight: 600; color: var(--pin); }
+.rp-st-last svg { flex: none; color: var(--rp-dim); }
+.rp-st-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; margin-right: -6px; }
+.rp-st-hint { flex: 1; min-width: 0; color: var(--rp-dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes rp-st-in { from { background: color-mix(in srgb, var(--pin) 45%, transparent); } }
+.rp-st-back { flex: none; display: inline-flex; align-items: center; color: var(--rp-dim); font-size: 13px; }
+.rp-root .rp-st-back .rp-btn { min-width: 40px; padding: 0; font-size: 17px; color: var(--rp-dim); }
+.rp-st-back .rp-btn + .rp-mono { min-width: 24px; text-align: center; margin: 0 -8px; }
+
+/* alerts sit above the shut panel, inside it when open */
+.rp-st-float { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; gap: 8px; }
+.rp-st:not([data-open]) { position: relative; }
+.rp-st-alert { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 12px; background: var(--rp-2); border: 1px solid var(--rp-line-2); border-left: 4px solid var(--rp-text-2); border-radius: 8px; font-size: 13px; line-height: 1.35; }
+.rp-st-alert[data-tone='amber'] { border-left-color: var(--rp-amber); }
+.rp-st-alert[data-tone='red'] { border-left-color: var(--rp-red); }
+.rp-st-alert p { margin: 0; flex: 1; }
+.rp-st .rp-st-alert .rp-btn { flex: none; font-size: 13px; }
+
+/* open */
+.rp-st[data-open] { align-self: stretch; margin: 0; border-width: 0 0 0 1px; border-radius: 0; padding: 4px 14px 0; }
+.rp-st-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--rp-line); margin: 2px -14px 0; padding: 4px 14px 0; }
+.rp-st-tabs { display: flex; gap: 4px; margin: 0 -10px; }
+.rp-root .rp-st-tabs .rp-btn { position: relative; padding: 0 10px; color: var(--rp-dim); }
+.rp-root .rp-st-tabs [aria-selected='true'] { color: var(--rp-text); }
+.rp-st-tabs [aria-selected='true']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; background: var(--drv); }
+.rp-st-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -14px; padding: 0 14px 20px; scrollbar-width: thin; scrollbar-color: var(--rp-line-2) transparent; }
+.rp-st h3 { display: flex; gap: 8px; margin: 16px 0 6px; font-weight: 400; }
+.rp-st-scroll > section:first-child h3 { margin-top: 4px; }
+.rp-st h4 { margin: 14px 0 6px; font-weight: 400; }
+.rp-st-empty { color: var(--rp-text-2); margin: 8px 0 14px; }
+
+.rp-st-list { list-style: none; margin: 0; padding: 0; }
+.rp-st-list > li { border-bottom: 1px solid var(--rp-line); }
+.rp-st-list > li[data-open] { margin: 0 -14px; padding: 0 14px 14px; background: var(--rp-2); box-shadow: inset 3px 0 0 var(--drv); }
+.rp-st-row { display: flex; align-items: center; gap: 6px; min-height: 52px; }
+.rp-root .rp-st-jump { flex: none; padding: 0 8px 0 6px; margin-left: -6px; font-size: 13px; gap: 6px; }
+.rp-st-jump svg { color: var(--drv); }
+.rp-root .rp-st-name { flex: 1; min-width: 0; min-height: 44px; text-align: left; }
+.rp-st-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-st-name b { font-weight: 600; font-size: 15px; }
+.rp-st-name small { font-size: 12px; color: var(--rp-dim); }
+.rp-st-name:hover b { color: #fff; text-decoration: underline; text-decoration-color: var(--rp-line-2); text-underline-offset: 3px; }
+
+.rp-st-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rp-st-edit label { display: grid; gap: 3px; font-size: 13px; color: var(--rp-dim); }
+.rp-st-field { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.rp-st-field > span:first-child { width: 48px; flex: none; font-size: 13px; color: var(--rp-dim); }
+.rp-st-field > b { font-weight: 400; font-size: 14px; }
+.rp-st-nudge { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.rp-st-nudge small { font-size: 13px; color: var(--rp-dim); margin-right: 4px; }
+.rp-root .rp-st-nudge .rp-mono { padding: 0; font-size: 13px; }
+.rp-st-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rp-root .rp-st-chips .rp-btn { padding: 0 9px; gap: 6px; font-size: 14px; }
+.rp-st-seg { display: flex; border: 1px solid var(--rp-line-2); border-radius: 6px; overflow: hidden; }
+.rp-root .rp-st-seg .rp-btn { border-radius: 0; padding: 0; }
+.rp-root .rp-st-seg [aria-pressed='true'], .rp-root .rp-st-seg [aria-pressed='true']:hover { background: var(--rp-text); color: var(--rp-0); font-weight: 600; }
+.rp-st-warn { margin: 0; padding: 8px 10px; border-left: 3px solid var(--rp-amber); background: rgba(255, 184, 28, 0.08); font-size: 13px; color: var(--rp-text-2); }
+.rp-st-warn b { color: var(--rp-amber); }
+.rp-st-more { font-size: 13px; color: var(--rp-text-2); }
+.rp-st-more summary { min-height: 40px; line-height: 40px; cursor: pointer; color: var(--rp-dim); }
+.rp-st-more p { margin: 0 0 6px; }
+.rp-root .rp-st-card { animation: none; background: var(--rp-1); }
+.rp-st-card p { white-space: normal; overflow-wrap: anywhere; }
+.rp-st-actions { display: flex; gap: 6px; margin-top: 12px; }
+.rp-root .rp-st-del { margin-left: auto; color: #ff7a85; }
+.rp-st-undo { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; margin: 4px 0; background: var(--rp-3); border-radius: 8px; }
+.rp-st-undo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* journeys */
+.rp-st-new { width: 100%; margin-top: 14px; }
+.rp-st-playing .rp-caption { font-size: 16px; margin: 8px 0; }
+.rp-st-buildhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; margin: 0 -14px 6px; padding: 4px 14px; background: var(--rp-1); }
+.rp-st-buildhead .rp-mono { margin-left: auto; color: var(--rp-text-2); font-size: 13px; }
+.rp-root .rp-st-buildhead .rp-btn:first-child { padding: 0 8px 0 0; }
+/* Draft or finished, and the one button that changes it. It stays in view while the steps scroll. */
+.rp-st-state { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; margin-top: -4px; padding: 6px 6px 6px 12px; background: var(--rp-2); border-radius: 8px; border-left: 3px solid var(--rp-green); }
+.rp-st-state[data-draft] { border-left-color: var(--rp-amber); }
+.rp-st-state p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.3; }
+.rp-st-state p > * { display: block; }
+.rp-st-state p b { font-size: 14px; font-weight: 600; }
+.rp-st-state p span { color: var(--rp-dim); }
+.rp-root .rp-st-state .rp-btn { flex: none; font-size: 14px; }
+.rp-st-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rp-st-pair select { width: 100%; }
+.rp-st-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rp-st-steps > li { position: relative; display: grid; gap: 6px; padding: 4px 8px 8px; background: var(--rp-2); border: 1px solid var(--rp-line); border-radius: 8px; }
+.rp-st-steps > li[data-now] { border-color: var(--drv); }
+.rp-st-steps > li[data-drag] { opacity: 0.45; }
+.rp-st-steps > li[data-over]::before { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--drv); }
+.rp-st-steps > li[data-over='above']::before { top: -7px; }
+.rp-st-steps > li[data-over='below']::before { bottom: -7px; }
+.rp-st-stephead { display: flex; align-items: center; margin: 0 -4px; }
+.rp-root .rp-st-grip { cursor: grab; padding: 0 8px; gap: 6px; touch-action: none; }
+.rp-st-grip span { color: var(--rp-dim); font-size: 16px; }
+.rp-st-when { flex: 1; font-size: 13px; white-space: nowrap; }
+.rp-st-when small { color: var(--rp-dim); margin-left: 8px; }
+.rp-st-stepset { display: flex; gap: 6px; }
+.rp-st-stepset > * { flex: 1; }
+.rp-root .rp-st-stepset .rp-btn { font-size: 13px; }
+.rp-st-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rp-st-add select { width: 100%; }
+
+/* Room to spare: the open panel gets its own column and the player closes up beside it. */
+@media (min-width: 1280px) {
+  .rp-watch:has(> .rp-st[data-open]) { --side: 244px; --rail: 232px; grid-template: 'bar bar notes' 52px 'side stage notes' minmax(0, 1fr) 'side hud notes' auto 'foot foot notes' auto / var(--side) minmax(0, 1fr) 380px; }
+  .rp-watch > .rp-st[data-open] { grid-area: notes; justify-self: stretch; width: auto; }
+  /* The instruments, as on a tablet: the player is now about that wide. */
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud { grid-template-columns: 196px 142px 96px minmax(0, 1fr) 224px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud > * { padding: 16px 12px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud > .rp-hud-rivals { padding: 0; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-rival { width: 112px; padding: 16px 4px 12px 10px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-rival-gap { font-size: 32px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-rival-note { font-size: 12px; white-space: normal; line-height: 1.2; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud-pos { font-size: 46px; min-width: 0; padding-right: 8px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud-pos[data-wide] { font-size: 38px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud-speed .rp-display { font-size: 80px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud-name b { font-size: 22px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-hud .rp-hud-rpm { display: none; }
+  .rp-watch:has(> .rp-st[data-open]) :is(.rp-race small, .rp-bar .rp-wide) { display: none; }
+}
+/* A tablet has no room for both, so the running order steps aside while you write. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .rp-watch:has(> .rp-st[data-open]) { --side: 0px; grid-template: 'bar bar' 52px 'stage notes' minmax(0, 1fr) 'hud notes' auto 'foot foot' auto / minmax(0, 1fr) 340px; }
+  .rp-watch:has(> .rp-st[data-open]) :is(.rp-side, .rp-rail) { display: none; }
+  .rp-watch > .rp-st[data-open] { grid-area: notes; justify-self: stretch; width: auto; }
+  .rp-watch:has(> .rp-st[data-open]) :is(.rp-mapbox, .rp-3d)[data-place='inset'], .rp-watch:has(> .rp-st[data-open]) .rp-inset { width: 180px; height: 120px; }
+  .rp-watch:has(> .rp-st[data-open]) .rp-mapbox[data-place='stage'] { right: 8px; }
+}
+/* Too little height for a whole card: its title is enough. */
+@media (min-width: 761px) and (max-height: 860px) {
+  .rp-watch:has(> .rp-st:not([data-open])) .rp-rail .rp-story p { display: none; }
+  .rp-watch:has(> .rp-st:not([data-open])) .rp-rail .rp-story b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .rp-watch:has(> .rp-st:not([data-open]) > .rp-st-last) .rp-rail .rp-story b { -webkit-line-clamp: 2; }
+  /* Open, the list below already shows the pin. */
+  .rp-st[data-open] .rp-st-capture:not(:focus-within) + .rp-st-last { display: none; }
+  /* A title of several lines needs the card's place while it is typed. */
+  .rp-watch:has(> .rp-st:not([data-open]) > .rp-st-capture[data-tall]) .rp-rail { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  .rp-st, .rp-st[data-open] { grid-area: stage; width: auto; margin: 0 10px 8px; justify-self: stretch; }
+  .rp-st[data-open] { margin: 0; }
+}

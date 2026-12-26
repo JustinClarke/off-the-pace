@@ -33,6 +33,8 @@ function Stub({ title }: { title: string }) {
 }
 
 export const router = createBrowserRouter([
+  // Full-screen replay: outside the app shell.
+  { path: '/races/:raceId/watch', element: lazyRoute(() => import('./features/replay/watch')) },
   {
     element: <Root />,
     children: [
@@ -40,13 +42,12 @@ export const router = createBrowserRouter([
       // Roadmap needs no data engine-keep it out of DataLayout so it renders instantly.
       { path: '/roadmap', element: lazyRoute(() => import('./routes/roadmap')) },
       { path: '/how-it-works', element: lazyRoute(() => import('./routes/how-it-works')) },
+      // Race replay: static files only, so it stays out of DataLayout.
+      { path: '/races', element: lazyRoute(() => import('./features/replay/browse/RacesPage')) },
+      { path: '/races/:raceId', element: lazyRoute(() => import('./features/replay/browse/LobbyPage')) },
       {
         element: <DataLayout />,
         children: [
-          // Races
-          { path: '/races', element: <Stub title="Races" /> },
-          { path: '/races/:raceId', element: lazyRoute(() => import('./routes/races/story')) },
-
           // Ghost Car
           { path: '/ghost-car', element: lazyRoute(() => import('./routes/ghost-car/index')) },
           { path: '/ghost-car/standings', element: lazyRoute(() => import('./features/ghost-race-standings')) },

@@ -12,7 +12,7 @@ export const routes: RouteConfig[] = [
 
   // Races (pillar retired from nav-only feature is unshipped; see /roadmap)
   { path: '/races', pillar: 'races', label: 'Races', shipped: false },
-  { path: '/races/:raceId', pillar: 'races', featureId: 47, label: 'Race Story', shipped: false },
+  { path: '/races/:raceId', pillar: 'races', featureId: 47, label: 'Race replay', shipped: false },
 
   // Ghost Car
   { path: '/ghost-car', pillar: 'ghost-car', label: 'Ghost Car' },

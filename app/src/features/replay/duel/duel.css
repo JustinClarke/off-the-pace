@@ -1,0 +1,218 @@
+/* Duel. Tokens and shared classes: ../core/theme.css, player chrome: ../watch/watch.css */
+.rp-duel {
+  --left: 300px;
+  --right: 360px;
+  position: fixed; inset: 0; overflow: hidden;
+  display: grid; grid-template: "bar bar bar" 52px "say stage why" minmax(0, 1fr) "traces traces traces" auto "foot foot foot" 60px / var(--left) minmax(0, 1fr) var(--right);
+}
+.rp-du-back { font-size: 14px; padding-left: 6px; }
+.rp-du-title { display: flex; align-items: center; min-width: 0; margin-left: 14px; }
+.rp-du-copy { min-width: 124px; }
+
+/* the mark of each car: solid for yours, rungs for the rival */
+.rp-du-mark { display: inline-block; flex: none; width: 16px; height: 12px; border-radius: 3px; background: var(--c); }
+.rp-du-mark[data-side='1'], .rp-du-key i[data-side='1'] { background: repeating-linear-gradient(90deg, var(--c) 0 3px, rgba(5, 7, 10, 0.75) 3px 4.5px); }
+
+/* ---------- left: the answer ---------- */
+.rp-du-say { grid-area: say; display: flex; flex-direction: column; gap: 14px; padding: 10px 16px 14px; border-right: 1px solid var(--rp-line); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rp-line-2) transparent; }
+.rp-du-lap { display: flex; align-items: center; margin: 0 -10px; }
+.rp-root .rp-du-lapname { white-space: nowrap; font-size: 26px; min-height: 40px; padding: 0 6px; color: var(--rp-text-2); text-decoration: underline; text-decoration-color: var(--rp-line-2); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rp-root .rp-du-lapname:hover { color: var(--rp-text); }
+.rp-du-lap > .rp-btn:not(.rp-du-rival) { padding: 0; min-width: 36px; }
+.rp-root .rp-du-rival { margin-left: auto; margin-right: 10px; font-size: 14px; padding: 0 8px 0 10px; color: var(--rp-text); min-width: 0; }
+.rp-du-rival span { overflow: hidden; text-overflow: ellipsis; }
+.rp-du-claim { margin: 0; font-size: 54px; line-height: 0.88; text-transform: uppercase; overflow-wrap: anywhere; }
+.rp-du-claim span { display: block; color: var(--rp-text); text-transform: none; font-size: 46px; margin-top: 5px; }
+.rp-du-sofar { margin: 8px 0 0; font-size: 14px; color: var(--rp-dim); }
+.rp-du-where { margin: 10px 0 0; font-size: 16px; line-height: 1.4; color: var(--rp-text-2); text-wrap: pretty; }
+.rp-du-load { margin: 0; }
+/* An uneven comparison is said before the details. */
+.rp-du-detail { display: flex; flex-direction: column; gap: 14px; }
+.rp-du-detail > .rp-du-warn { order: -1; }
+.rp-du-who { display: grid; gap: 9px; padding-top: 14px; border-top: 1px solid var(--rp-line); }
+.rp-du-car { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; column-gap: 9px; align-items: center; font-size: 14px; white-space: nowrap; }
+.rp-du-car b { font-weight: 600; letter-spacing: 0.03em; }
+.rp-du-tyre { display: flex; align-items: center; gap: 6px; color: var(--rp-text-2); min-width: 0; font-size: 13px; letter-spacing: -0.01em; }
+.rp-du-sectors { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 12px; border-top: 1px solid var(--rp-line); }
+.rp-du-sectors dt { font-size: 12px; color: var(--rp-dim); }
+.rp-du-sectors dd { margin: 2px 0 0; font-size: 13px; white-space: nowrap; }
+.rp-du-warn { margin: 0; padding: 10px 12px; border-left: 3px solid var(--rp-line-2); background: var(--rp-1); font-size: 14px; line-height: 1.35; color: var(--rp-text-2); }
+.rp-du-warn[data-level='unfair'] { border-color: var(--rp-amber); }
+.rp-du-warn[data-level='unfair'] b { color: var(--rp-amber); }
+.rp-du-warn b { font-weight: 600; color: var(--rp-text); }
+.rp-du-warn ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+
+/* ---------- middle: the road ---------- */
+.rp-du-stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(70% 80% at 50% 50%, #0b1117, var(--rp-0)); }
+.rp-du-map { position: absolute; inset: 6px 4px 40px; }
+/* The caption gets its own room, so it never covers the corner. */
+.rp-du-stage[data-watch='true'] .rp-du-map { bottom: 78px; }
+.rp-du-map .rp-map { cursor: default; }
+.rp-du-key { position: absolute; left: 16px; right: 16px; bottom: 12px; margin: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--rp-dim); }
+.rp-du-key span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.rp-du-key i { width: 22px; height: 7px; border-radius: 2px; background: var(--c); }
+.rp-du-key i[data-side='pale'] { background: #66717c; }
+.rp-du-key i[data-side='ahead'] { background: #232c36; border: 1px solid var(--rp-line-2); }
+.rp-du-loop { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; background: rgba(10, 14, 19, 0.94); border: 1px solid var(--rp-line-2); border-radius: var(--rp-radius); font-size: 13px; color: var(--rp-text-2); }
+.rp-du-loop b { display: block; font-size: 22px; color: var(--rp-text); }
+.rp-du-loop .rp-btn { flex: none; font-size: 14px; }
+
+/* 3D: the map becomes the small picture, and the words sit on a strip of their own under the road. */
+.rp-duel { --rail: 210px; --side: 0px; }
+.rp-duel .rp-views { left: calc(var(--left) + (100% - var(--left) - var(--right)) / 2); }
+.rp-du-stage[data-view]:not([data-view='map']) .rp-du-key { left: 0; right: 0; bottom: 0; padding: 7px 12px; background: rgba(5, 7, 10, 0.86); }
+.rp-duel .rp-mapbox[data-place='inset'], .rp-duel .rp-inset { right: 12px; top: 12px; height: 150px; }
+.rp-duel .rp-3d { --rp-ob-bottom: calc(var(--key, 32px) + 6px); }
+@media (min-width: 761px) { .rp-du-stage[data-watch='true']:not([data-view='map']) .rp-du-loop { left: 12px; right: auto; top: 12px; bottom: auto; max-width: calc(100% - var(--rail) - 36px); } }
+.rp-duel .rp-mapbox .rp-map { inset: 20px 2px 2px; }
+.rp-du-stage:has(.rp-no3d) .rp-du-map { top: 34px; }
+.rp-du-key i[data-side='brakes'] { background: repeating-linear-gradient(100deg, #d8dfe6 0 4px, #1a222b 4px 7px); }
+
+/* ---------- right: where it was won ---------- */
+.rp-du-why { grid-area: why; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-left: 1px solid var(--rp-line); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rp-line-2) transparent; }
+.rp-du-why h2 { margin: 0; font-weight: 400; }
+.rp-du-why ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rp-du-why li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 12px 12px 14px; background: var(--rp-1); border: 1px solid var(--rp-line); border-radius: var(--rp-radius); transition: border-color 0.2s; }
+.rp-du-why li[data-on='true'] { border-color: var(--c); background: var(--rp-2); }
+.rp-du-gain { display: contents; }
+.rp-du-place { grid-column: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--rp-text-2); }
+.rp-du-place b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--rp-3); font-family: var(--rp-mono); font-size: 12px; font-weight: 600; }
+.rp-du-by { grid-column: 1; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.rp-du-by em { font-style: normal; letter-spacing: -0.03em; color: var(--c); }
+.rp-du-why li p { grid-column: 1 / -1; margin: 0; font-size: 15px; line-height: 1.35; color: var(--rp-text-2); text-wrap: pretty; }
+.rp-root .rp-du-watch { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 14px; color: var(--rp-text); }
+.rp-root .rp-du-watch:hover { border-color: var(--c); }
+.rp-du-limit { margin: 0; font-size: 13px; line-height: 1.35; color: var(--rp-dim); }
+.rp-du-none { padding: 14px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius); background: var(--rp-1); }
+.rp-du-none b { font-size: 18px; font-weight: 600; }
+.rp-du-none p { margin: 4px 0 0; color: var(--rp-text-2); }
+
+/* ---------- traces ---------- */
+.rp-du-traces { grid-area: traces; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); border-top: 1px solid var(--rp-line); padding: 6px 0 4px; background: var(--rp-1); }
+.rp-du-gutter { position: relative; }
+.rp-du-gutter > div { position: absolute; left: 16px; right: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; align-items: center; font-size: 14px; }
+.rp-du-gutter b { text-align: right; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.rp-du-gutter b[data-k='gap'] { grid-column: 2 / -1; }
+
+.rp-du-gutter b[data-none='true'] { font-size: 12px; font-weight: 400; }
+.rp-du-lane { color: var(--rp-text-2); }
+.rp-du-lane small { margin-left: 6px; font-size: 12px; color: var(--rp-dim); }
+.rp-du-plot { position: relative; min-width: 0; cursor: ew-resize; touch-action: pan-y; }
+.rp-du-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ---------- transport ---------- */
+.rp-du-foot { grid-area: foot; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--rp-1); border-top: 1px solid var(--rp-line); }
+.rp-du-strip { position: relative; flex: 1; height: 44px; min-width: 0; margin: 0 10px; cursor: pointer; touch-action: none; }
+.rp-du-bar { position: absolute; left: 0; right: 0; top: 18px; height: 8px; border-radius: 2px; background: #46515c; overflow: hidden; }
+.rp-du-bar i { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 4px, rgba(5, 7, 10, 0.62) 4px 5.5px); }
+.rp-du-window { position: absolute; top: 12px; height: 20px; border: 1.5px solid var(--rp-text-2); border-radius: 4px; }
+.rp-du-playhead { position: absolute; top: 9px; width: 4px; height: 26px; margin-left: -2px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 2px var(--rp-1); }
+.rp-duel .rp-speed1, .rp-du-readout, .rp-du-tabs { display: none; }
+
+/* ---------- panels ---------- */
+.rp-duel .rp-du-panel { left: 16px; right: auto; width: 420px; }
+.rp-du-panel h3 { margin: 14px 0 8px; }
+.rp-du-own { display: grid; gap: 6px; }
+.rp-root .rp-du-own .rp-btn { justify-content: space-between; font-size: 14px; }
+.rp-root .rp-du-own [aria-pressed='true'] { border-color: var(--drv); color: var(--rp-text); }
+.rp-du-list { list-style: none; margin: 0 -22px; padding: 0; }
+.rp-du-list .rp-row { height: 40px; }
+.rp-duel .rp-speeds .rp-btn { min-width: 56px; }
+.rp-root .rp-du-list .rp-row { padding: 0 22px 0 8px; }
+.rp-root .rp-du-list [aria-pressed='true'] { background: var(--rp-3); }
+.rp-du-rname { flex: 1; font-family: var(--rp-body); font-size: 14px; color: var(--rp-text-2); }
+.rp-du-rlap { font-size: 13px; color: var(--rp-dim); margin-right: 10px; }
+.rp-du-laps { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.rp-root .rp-du-laps .rp-btn { padding: 0; background: var(--rp-2); font-size: 14px; }
+.rp-root .rp-du-laps [data-pit] { text-decoration: underline; text-underline-offset: 3px; }
+.rp-root .rp-du-laps [aria-pressed='true'] { background: var(--drv); color: var(--drv-ink); font-weight: 600; }
+
+/* ---------- tablet ---------- */
+@media (max-width: 1200px) {
+  .rp-duel { --left: 252px; --right: 272px; --rail: 160px; }
+  .rp-duel .rp-mapbox[data-place='inset'], .rp-duel .rp-inset { height: 120px; }
+  .rp-duel .rp-bar .rp-views { position: static; transform: none; margin: 0 auto; }
+  .rp-duel .rp-bar .rp-gapfill { display: none; }
+  .rp-du-say { gap: 10px; padding: 6px 12px 10px; }
+  .rp-du-claim { font-size: 42px; }
+  .rp-du-claim span { font-size: 36px; }
+  .rp-du-where { font-size: 15px; margin-top: 8px; }
+  .rp-du-who { gap: 7px; padding-top: 10px; }
+  .rp-du-tname { display: none; }
+  /* Less height: tyres first, so a long warning cannot push them out of sight. */
+  .rp-du-detail { gap: 10px; }
+  .rp-du-detail > .rp-du-warn { order: 1; }
+  .rp-du-sectors { order: 2; }
+  .rp-du-stage[data-part='true'][data-watch='false'] .rp-du-map { bottom: 62px; }
+  .rp-du-why { padding: 12px; gap: 8px; }
+  .rp-du-why ol { gap: 8px; }
+  .rp-du-why li { padding: 9px 10px 10px 12px; gap: 4px 8px; }
+  .rp-du-why li p { font-size: 14px; }
+  .rp-du-by { font-size: 16px; }
+  .rp-du-watch span { display: none; }
+  .rp-du-rival svg { display: none; }
+  .rp-root .rp-du-watch { padding: 0; }
+  .rp-du-place { font-size: 13px; }
+  .rp-du-gutter > div { left: 12px; grid-template-columns: minmax(0, 1fr) 50px 50px; }
+  .rp-du-gutter b[data-none='true'] { white-space: normal; line-height: 1.1; padding-left: 14px; }
+}
+
+/* ---------- phone: the answer and the road stay put, the rest is one of three tabs ---------- */
+@media (max-width: 760px) {
+  .rp-duel { grid-template: "bar" 48px "say" auto "stage" minmax(150px, 1fr) "tabs" 44px "more" 286px "foot" auto / minmax(0, 1fr); }
+  .rp-duel .rp-du-back span, .rp-du-copy span, .rp-duel .rp-race small { display: none; }
+  .rp-root .rp-du-copy { min-width: 40px; }
+  .rp-du-title { margin-left: 2px; }
+  .rp-du-say { display: contents; }
+  .rp-duel .rp-views { position: absolute; left: 0; right: 0; top: 0; }
+  .rp-duel .rp-3d { --rp-ob-bottom: 30px; }
+  .rp-duel .rp-3d .rp-ob-caption { left: 8px; font: 400 12px/1.3 var(--rp-body); }
+  /* The picture needs the height more than the sentence does. */
+  .rp-duel:not([data-view='map']) .rp-du-where { display: none; }
+  .rp-duel:not([data-view='map']) { grid-template-rows: 48px auto minmax(150px, 1fr) 44px 232px auto; }
+  .rp-du-stage:not([data-view='map']) .rp-du-readout { background: rgba(5, 7, 10, 0.8); bottom: 0; padding: 3px 14px; }
+  .rp-duel .rp-no3d { top: 42px; }
+  .rp-du-stage:has(.rp-no3d) .rp-du-map { top: 62px; }
+  .rp-du-lap { grid-area: say; align-self: start; margin: 4px 4px 0; z-index: 1; }
+  .rp-du-lap > .rp-btn:not(.rp-du-rival) { min-width: 40px; }
+  .rp-du-head, .rp-du-load { grid-area: say; padding: 50px 14px 0; }
+  .rp-du-watch span { display: inline; }
+  .rp-du-rival svg { display: block; }
+  .rp-root .rp-du-watch { padding: 0 12px; }
+  .rp-du-claim { font-size: 34px; }
+  .rp-du-claim span { display: inline; font-size: 1em; margin: 0 0 0 8px; }
+  .rp-du-where { font-size: 14px; margin-top: 4px; line-height: 1.35; }
+  .rp-du-sofar { margin-top: 2px; font-size: 13px; }
+  .rp-du-head .rp-du-warn { margin-top: 6px; padding: 5px 10px; font-size: 13px; }
+  .rp-du-map, .rp-du-stage[data-part='true'][data-watch='false'] .rp-du-map { inset: 38px 0 26px; }
+  .rp-du-stage[data-watch='true'] .rp-du-map { top: 90px; bottom: 26px; }
+  .rp-duel:has(.rp-du-stage[data-watch='true']) .rp-du-where { display: none; }
+  .rp-du-key { display: none; }
+  .rp-du-readout { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0 14px; font-size: 16px; padding: 0 14px; }
+  .rp-du-readout > :first-child { text-align: right; }
+  .rp-du-readout small { display: none; }
+  .rp-du-stage[data-watch='true'] .rp-du-loop { left: 8px; right: 8px; bottom: auto; top: 42px; max-width: none; padding: 2px 4px 2px 12px; font-size: 13px; }
+  .rp-du-loop > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .rp-du-loop b { font-size: 18px; white-space: nowrap; }
+  .rp-du-tabs { grid-area: tabs; display: grid; grid-template-columns: 1fr 1fr 1.4fr; border-top: 1px solid var(--rp-line); background: var(--rp-1); }
+  .rp-root .rp-du-tabs .rp-btn { font-size: 14px; border-radius: 0; padding: 0 6px; height: 43px; }
+  .rp-root .rp-du-tabs .rp-on { background: none; box-shadow: inset 0 -3px 0 var(--drv); }
+  .rp-du-why, .rp-du-traces { grid-area: more; }
+  .rp-du-why { border-left: 0; padding: 10px 12px; }
+  .rp-du-why h2 { display: none; }
+  .rp-du-traces { display: flex; flex-direction: column; border: 0; padding: 0; }
+  .rp-du-gutter { display: grid; grid-template-columns: 1fr 1fr 0.9fr 1.3fr; padding: 6px 14px 4px; gap: 10px; }
+  .rp-du-gutter > div { position: static; grid-template-columns: auto auto; justify-content: start; column-gap: 8px; }
+  .rp-du-lane { grid-column: 1 / -1; font-size: 12px; color: var(--rp-dim); }
+  .rp-du-lane small { display: none; }
+  .rp-du-gutter b { font-size: 14px; text-align: left; }
+  .rp-du-gutter b[data-k='gap'] { grid-column: 1 / -1; }
+  .rp-du-detail { grid-area: more; overflow-y: auto; padding: 12px 14px; gap: 12px; }
+  .rp-du-detail > .rp-du-warn { order: 0; }
+  .rp-du-who { border: 0; padding: 0; gap: 12px; }
+  .rp-du-tname { display: inline; }
+  .rp-du-foot { padding: 4px 10px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
+  .rp-duel .rp-speeds { display: none; }
+  .rp-duel .rp-speed1 { display: inline-flex; padding: 0 8px; min-width: 46px; }
+  .rp-duel .rp-du-panel { left: 0; right: 0; width: auto; }
+}

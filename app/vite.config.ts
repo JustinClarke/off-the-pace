@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
 import fs from 'fs'
+import { replayStudio } from './scripts/replay-studio-plugin.ts'
 
 // Source-map upload to Sentry. Active ONLY when a build sets all three of
 // SENTRY_AUTH_TOKEN / SENTRY_ORG / SENTRY_PROJECT (the deploy pipeline); otherwise the plugin
@@ -60,11 +61,29 @@ function injectCoopCoepHeaders(): Plugin {
   }
 }
 
+// three's DRACOLoader names its own decoder files, so Vite emits all of them (about 1.3 MB). The replay always sets its
+// own path (onboard/cars.ts, files in public/replay/draco), so those copies are never fetched: leave them out.
+function dropUnusedDraco(): Plugin {
+  return {
+    name: 'drop-unused-draco',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.split('?')[0].endsWith('/loaders/DRACOLoader.js')) return
+      const out = code.replace(/new URL\(\s*'[^']*\/draco\/[^']*',\s*import\.meta\.url\s*\)\.toString\(\)/g, "''")
+      if (out === code) this.warn('three changed how it names its Draco files: the unused copies are back in the build')
+      return { code: out, map: null }
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    dropUnusedDraco(),
     injectCoopCoepHeaders(),
     serveOrtMjsRaw(),
     react(),
+    replayStudio(), // dev server only: saves the replay notes written with ?studio=1
     ...(sentryActive
       ? [
           sentryVitePlugin({

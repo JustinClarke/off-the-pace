@@ -8,6 +8,7 @@ import { SEASONS } from '../../data/constants'
 import { loadManifest } from '../../data/manifest'
 import { pillars } from '../../nav/pillars'
 import { useSiteMode } from '../../state/viewMode'
+import { isReplayPath } from '../../features/replay/path'
 
 // Rendered outside DataLayout (App.tsx): no data engine, no season.
 const NON_DATA_ROUTES = new Set(['/', '/roadmap', '/how-it-works'])
@@ -22,6 +23,7 @@ const FAN_SEASON_ROUTES = new Set(['/data-quality'])
 const PILLAR_INDEXES = new Set(pillars.map((p) => p.path))
 
 function showsSeason(pathname: string, fan: boolean): boolean {
+  if (isReplayPath(pathname)) return false
   if (fan && FAN_NO_SEASON_FILTER.has(pathname)) return false
   if (fan && FAN_SEASON_ROUTES.has(pathname)) return true
   return !NON_DATA_ROUTES.has(pathname) && !NO_SEASON_FILTER.has(pathname) && !PILLAR_INDEXES.has(pathname)

@@ -1,0 +1,88 @@
+/* The coach on the road, and the choices about it. Loaded after drive.css. */
+.dr-uncounted { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--rp-amber); }
+
+/* Under the gap, in the sky over the end of the road. Brake left, throttle right, as the feet are. */
+.dr-hud > .dr-coach { top: max(134px, 19vh); left: 50%; width: 348px; height: 128px; margin-left: -174px; padding: 22px 16px 14px; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 14px; border-radius: 8px; background: rgba(5, 7, 10, 0.84); opacity: 0; transition: opacity 0.3s; --say: var(--rp-text); }
+.dr-hud > .dr-coach:not([data-say='quiet']), .dr-hud > .dr-coach[data-note='yes'] { opacity: 1; transition: none; }
+.dr-coach:is([data-tone='ready'], [data-tone='lift']) { --say: var(--rp-amber); }
+.dr-coach:is([data-tone='brake'], [data-tone='ease']) { --say: var(--rp-red); }
+.dr-coach[data-tone='power'] { --say: var(--rp-green); }
+/* Two amber halves that meet at the braking point. */
+.dr-coach-close { position: absolute; inset: 0 0 auto; height: 10px; display: flex; overflow: hidden; border-radius: 8px 8px 0 0; }
+.dr-coach-close i { flex: 1; transform: scaleX(0); transform-origin: 0 0; background: var(--say); }
+.dr-coach-close i + i { transform-origin: 100% 0; }
+.dr-coach:not([data-say='ready'], [data-say='lift'], [data-say='brake']) .dr-coach-close { visibility: hidden; }
+.dr-coach-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.dr-coach-mid > b { padding: 2px 14px 4px 10px; border-radius: 4px; font-size: 48px; font-weight: 800; line-height: 0.9; text-transform: uppercase; white-space: nowrap; color: var(--say); }
+/* The side to act on is lit, for the corner of the eye. */
+.dr-hud > .dr-coach[data-say='brake'] { box-shadow: -8px 0 0 var(--rp-red), 0 0 34px rgba(255, 70, 85, 0.55); }
+.dr-hud > .dr-coach[data-say='power'] { box-shadow: 8px 0 0 var(--rp-green); }
+.dr-coach[data-tone='brake'] .dr-coach-mid > b { background: var(--rp-red); color: #14050a; }
+.dr-coach-facts { display: flex; align-items: baseline; gap: 5px; }
+.dr-coach-facts svg { align-self: center; width: 30px; height: 24px; margin-right: 6px; fill: #fff; }
+.dr-coach-facts svg[data-side='left'] { transform: scaleX(-1); }
+.dr-coach-facts span { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dr-coach-facts small { font: 400 12px var(--rp-mono); color: var(--rp-text-2); }
+.dr-coach-facts em { margin-left: 8px; font-size: 26px; color: var(--rp-text-2); }
+.dr-gauge { position: relative; opacity: 0.3; }
+.dr-gauge[data-on='yes'] { opacity: 1; }
+.dr-gauge > span { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; background: var(--rp-3); box-shadow: inset 0 0 0 1px var(--rp-line-2); }
+.dr-gauge :is(i, s) { position: absolute; inset: 0; transform: translateY(100%); background: var(--rp-red); }
+.dr-gauge s { background: repeating-linear-gradient(135deg, var(--rp-amber) 0 5px, #3a2c08 5px 10px); }
+.dr-gauge-thr i { background: var(--rp-green); }
+.dr-gauge u { position: absolute; inset: 0; }
+.dr-gauge u::before { content: ''; position: absolute; left: -4px; right: -4px; top: -2px; height: 4px; background: #fff; box-shadow: 0 0 0 1.5px #05070a; }
+.dr-gauge u::after { content: ''; position: absolute; top: -8px; right: -13px; border: solid transparent; border-width: 8px 8px 8px 0; border-right-color: #fff; }
+.dr-gauge-thr u::after { right: auto; left: -13px; border-width: 8px 0 8px 8px; border-color: transparent transparent transparent #fff; }
+.dr-gauge[data-on='no'] u { display: none; }
+.dr-gauge[data-match='yes'] > span { box-shadow: 0 0 0 3px #fff; }
+.dr-coach[data-say='quiet'][data-note='yes'] > :not(.dr-coach-note) { visibility: hidden; }
+
+.dr-hud > .dr-coach[data-note='yes'] { background: none; }
+.dr-coach-note { display: none; position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 8px 18px 10px; border-radius: 8px; white-space: nowrap; text-align: center; background: rgba(5, 7, 10, 0.84); box-shadow: inset 0 3px 0 var(--rp-text-2); }
+.dr-coach[data-note='yes'] .dr-coach-note { display: block; }
+.dr-coach-note small { display: block; font-size: 13px; color: var(--rp-text-2); }
+.dr-coach-note b { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.dr-coach-note[data-kind='good'] { box-shadow: inset 0 3px 0 var(--rp-green); }
+.dr-coach-note[data-kind='good'] b { color: var(--rp-green); }
+.dr-coach-note[data-kind='good'] b::before { content: '✓ '; }
+
+/* When, and no more. */
+.dr-hud > .dr-coach[data-level='light'] { width: 250px; height: 76px; margin-left: -125px; grid-template-columns: 1fr; }
+.dr-coach[data-level='light'] :is(.dr-gauge, .dr-coach-facts) { display: none; }
+.dr-hud > .dr-coach[data-level='light']:is([data-say='ease'], [data-say='turn']) { opacity: 0; }
+/* Advice comes before the words about the lap just done. */
+.dr-hud:has(.dr-coach:not([data-say='quiet'])) .dr-moment { padding: 6px 16px 8px; }
+.dr-hud:has(.dr-coach:not([data-say='quiet'])) .dr-moment p { display: none; }
+
+/* ---------- choices ---------- */
+.dr-preset { display: grid; flex: none; gap: 6px; }
+.dr-preset .dr-seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.rp-root .dr-preset .dr-seg button { min-height: 52px; font: italic 700 21px var(--rp-display); }
+.dr-each { flex: none; }
+.rp-root .dr-each > button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: 100%; min-height: 54px; padding: 6px 0; border-radius: 0; text-align: left; border-bottom: 1px solid var(--rp-line); white-space: normal; }
+.dr-each b { font-weight: 500; color: var(--rp-text); }
+.dr-each > button small { grid-row: 2; font-size: 13px; color: var(--rp-dim); }
+.dr-each > button span { grid-area: 1 / 2 / 3; padding: 7px 14px; border: 1px solid var(--rp-line-2); border-radius: 6px; font-size: 14px; }
+
+/* ---------- a lap against the plan ---------- */
+.dr-tabs { align-self: flex-start; }
+.dr-plan { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dr-plan :is(th, td) { padding: 5px 8px 5px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--rp-line); white-space: nowrap; }
+.dr-plan thead th { font-size: 13px; color: var(--rp-dim); }
+.dr-plan tbody th { font-weight: 500; }
+.dr-plan [data-state='good'] { color: var(--rp-green); }
+.dr-plan [data-state='off'] { color: var(--rp-amber); }
+.dr-plan [data-state='none'] { color: var(--rp-dim); }
+
+@media (max-width: 1180px) {
+  .dr-setup .dr-fields .dr-field { padding: 4px 0; }
+  .dr-field[data-keep-note] small { display: block; line-height: 1.3; }
+  .dr-plan { font-size: 13px; }
+}
+@media (max-width: 1100px), (max-height: 700px) {
+  .dr-hud > .dr-coach { top: max(118px, 18vh); width: 312px; height: 114px; margin-left: -156px; }
+  .dr-coach-mid > b { font-size: 42px; }
+}
+/* On the way out only the throttle matters. */
+.dr-coach[data-tone='power'] .dr-coach-facts { display: none; }

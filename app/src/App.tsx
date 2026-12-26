@@ -33,6 +33,8 @@ function Stub({ title }: { title: string }) {
 }
 
 export const router = createBrowserRouter([
+  // Time trial: full screen, dev server only until the owner decides to ship it.
+  ...(import.meta.env.DEV ? [{ path: '/drive/:raceId?', element: lazyRoute(() => import('./features/drive/game')) }] : []),
   // Full-screen replay: outside the app shell.
   { path: '/races/:raceId/watch', element: lazyRoute(() => import('./features/replay/watch')) },
   {

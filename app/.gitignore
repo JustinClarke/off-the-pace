@@ -25,3 +25,6 @@ coverage/
 
 # Race replay export (scripts/export_replay.py): large binaries, regenerated from Bronze
 public/data/replay/
+
+# Time trial export (scripts/export_drive.py): derived from Bronze and the TUMFTM track survey (LGPL-3.0)
+public/data/drive/

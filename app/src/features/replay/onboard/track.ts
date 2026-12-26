@@ -12,6 +12,7 @@ export const PIT_LIFT = 0.06
 /** From the edge of the lane to the garage doors. */
 export const APRON = 4.6
 const BRIDGE_CLEARANCE = 6.6
+const KERB_ROOM = 2.5
 
 export interface TrackModel {
   n: number
@@ -94,8 +95,14 @@ function resampleClosed(src: ArrayLike<number>, cols: number, step: number) {
   return { out, n, length }
 }
 
-export function buildTrack(t: TrackData): TrackModel {
-  const r = resampleClosed(t.centerline, 3, 2)
+/** Measured road, metres each side of `centerline`, one value per centreline point. Without it the road is drawn ROAD_HALF wide. */
+export interface TrackWidths { left: number[]; right: number[] }
+
+export function buildTrack(t: TrackData, widths?: TrackWidths): TrackModel {
+  const src = widths
+    ? widths.left.flatMap((l, i) => [t.centerline[i * 3], t.centerline[i * 3 + 1], t.centerline[i * 3 + 2], l, widths.right[i]])
+    : t.centerline
+  const r = resampleClosed(src, widths ? 5 : 3, 2)
   const n = r.n
   // Cars are placed by s = fraction of lengthM, so index space is what matters; keep the published length for it.
   const length = t.lengthM > 0 ? t.lengthM : r.length
@@ -121,6 +128,7 @@ export function buildTrack(t: TrackData): TrackModel {
   const bridge = new Float64Array(n)
   const lift = new Float64Array(n)
   const far = Math.round(200 / step)
+  const crossings: number[] = []
   for (let i = 0; i < n; i++) {
     let best = -1
     let bd = 3
@@ -135,6 +143,7 @@ export function buildTrack(t: TrackData): TrackModel {
     if (best < 0) continue
     const up = Y[i] >= Y[best] ? i : best
     const lo = up === i ? best : i
+    crossings.push(up, lo)
     const need = Math.max(0, BRIDGE_CLEARANCE - (Y[up] - Y[lo]))
     const R = Math.round(260 / step)
     for (let q = -R; q <= R; q++) {
@@ -176,7 +185,7 @@ export function buildTrack(t: TrackData): TrackModel {
   const calmYaw = calm.map((v, i) => v + (turn * i) / n)
 
   // --- Pit lane.
-  const pit = t.pitLane && t.pitLane.length >= 12 ? buildPit(t.pitLane, { n, step, length, X, Y, Z, yaw, ox, oz }) : null
+  const pit = t.pitLane && t.pitLane.length >= 12 ? buildPit(t.pitLane, { n, step, length, X, Y, Z, yaw, ox, oz, driven: !!widths }) : null
 
   // --- Widths. Never wider than the inside of a corner allows, never into another part of the lap or the pit lane.
   const halfL = new Float64Array(n)
@@ -184,10 +193,12 @@ export function buildTrack(t: TrackData): TrackModel {
   const vL = new Float64Array(n).fill(VERGE)
   const vR = new Float64Array(n).fill(VERGE)
   const near = Math.round(50 / step)
+  // On a driven road a verge may not hang over a lower stretch beside it either, except where the lap crosses itself.
+  const crosses = (i: number) => crossings.some((c) => Math.abs(wrapIndex(i - c, n)) * step < 150)
   for (let i = 0; i < n; i++) {
     const inside = Math.abs(kk[i]) > 1e-4 ? 0.88 / Math.abs(kk[i]) : 1e3
-    halfL[i] = Math.min(ROAD_HALF, kk[i] > 0 ? inside : 1e3)
-    halfR[i] = Math.min(ROAD_HALF, kk[i] < 0 ? inside : 1e3)
+    halfL[i] = Math.min(widths ? r.out[3][i] : ROAD_HALF, kk[i] > 0 ? inside : 1e3)
+    halfR[i] = Math.min(widths ? r.out[4][i] : ROAD_HALF, kk[i] < 0 ? inside : 1e3)
     if (kk[i] > 0) vL[i] = Math.min(vL[i], inside)
     else vR[i] = Math.min(vR[i], inside)
     const rx = -Math.cos(yaw[i])
@@ -198,7 +209,7 @@ export function buildTrack(t: TrackData): TrackModel {
       const dx = X[j] - X[i]
       const dz = Z[j] - Z[i]
       const d = Math.hypot(dx, dz)
-      if (d > VERGE * 2 + 4 || Math.abs(Y[j] - Y[i]) > 4.5) continue
+      if (d > VERGE * 2 + 4 || (Math.abs(Y[j] - Y[i]) > 4.5 && (!widths || crosses(i)))) continue
       const lim = d / 2 - 0.6
       if (dx * rx + dz * rz > 0) vR[i] = Math.min(vR[i], lim)
       else vL[i] = Math.min(vL[i], lim)
@@ -210,8 +221,11 @@ export function buildTrack(t: TrackData): TrackModel {
         const d = Math.hypot(dx, dz)
         if (d > VERGE + PIT_HALF + 4) continue
         const lim = d - PIT_HALF - 1.2
-        if (dx * rx + dz * rz > 0) vR[i] = Math.min(vR[i], lim)
-        else vL[i] = Math.min(vL[i], lim)
+        // On a road that is driven, the wall may not stand in the kerb where the pit lane peels off.
+        const right = dx * rx + dz * rz > 0
+        const room = widths ? Math.max(lim, (right ? halfR[i] : halfL[i]) + KERB_ROOM) : lim
+        if (right) vR[i] = Math.min(vR[i], room)
+        else vL[i] = Math.min(vL[i], room)
       }
     }
     if (bridge[i] > 0) vL[i] = vR[i] = Math.min(vL[i], vR[i], ROAD_HALF + 1.6)
@@ -255,6 +269,9 @@ export function buildTrack(t: TrackData): TrackModel {
   }
 }
 
+/** Shortest signed way round a closed run of n samples. */
+const wrapIndex = (d: number, n: number) => mod(d + n / 2, n) - n / 2
+
 interface PitCtx {
   n: number
   step: number
@@ -265,6 +282,7 @@ interface PitCtx {
   yaw: Float64Array
   ox: number
   oz: number
+  driven: boolean
 }
 
 function buildPit(flat: number[], c: PitCtx): PitModel | null {
@@ -326,11 +344,38 @@ function buildPit(flat: number[], c: PitCtx): PitModel | null {
         bj = j
       }
     }
+    if (c.driven && i > 0 && best > 30 * 30) {
+      // The lane cuts inside a hairpin: the road it is heading for is further round than the search above can see.
+      const ahead = at + Math.ceil(500 / c.step)
+      let bd = best * 0.6
+      for (let j = hi + 1; j <= ahead; j++) {
+        const q = mod(j, c.n)
+        const d = (c.X[q] - x[i]) ** 2 + (c.Z[q] - z[i]) ** 2
+        if (d < bd) {
+          bd = d
+          bj = j
+        }
+      }
+    }
     at = bj
     idx[i] = bj
     const q = mod(bj, c.n)
     lat[i] = (x[i] - c.X[q]) * -Math.cos(c.yaw[q]) + (z[i] - c.Z[q]) * Math.sin(c.yaw[q])
     y[i] = c.Y[q] + PIT_LIFT
+  }
+  if (c.driven) {
+    // Squeezed between two stretches of road (Monaco), the lane goes under the lower one's edge, never over it.
+    const low = Float64Array.from(y)
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < c.n; j++) {
+        if (Math.abs(wrapIndex(j - idx[i], c.n)) * c.step < 60 || c.Y[j] - 0.4 >= low[i]) continue
+        if ((c.X[j] - x[i]) ** 2 + (c.Z[j] - z[i]) ** 2 < 16 * 16) low[i] = c.Y[j] - 0.4
+      }
+    // Ramps, not steps.
+    const ramp = 0.12 * step
+    for (let i = 1; i < n; i++) low[i] = Math.min(low[i], low[i - 1] + ramp)
+    for (let i = n - 2; i >= 0; i--) low[i] = Math.min(low[i], low[i + 1] + ramp)
+    y.set(low)
   }
   const span = (idx[n - 1] - idx[0]) * c.step
   if (span < 40) return null

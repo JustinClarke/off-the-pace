@@ -1,6 +1,8 @@
 // How far you have come on this track: best lap, best sectors, and the last few laps as a line.
 import { fmtLapTime } from '../../replay/core/format'
 import type { LapBook } from '../core/book'
+import { medalFor, type Targets } from '../core/targets'
+import { MedalTag } from './Targets'
 
 const W = 400
 const H = 84
@@ -27,14 +29,15 @@ export function Trend({ times }: { times: number[] }) {
   )
 }
 
-export function Progress({ book, small = false }: { book: LapBook; small?: boolean }) {
+export function Progress({ book, small = false, targets }: { book: LapBook; small?: boolean; /** Given = the medal is named beside the best lap. */ targets?: Targets }) {
   const { log, bestS, ideal, gained } = book
   if (bestS == null) return null
+  const medal = targets && medalFor(targets, bestS)
   const spare = ideal == null ? 0 : bestS - ideal
   return (
     <div className="dr-progress" data-small={small || undefined}>
       <div className="dr-best">
-        <div><span className="rp-label">Your best</span><b className="rp-display">{fmtLapTime(bestS)}</b></div>
+        <div><span className="rp-label">Your best</span>{medal && <MedalTag medal={medal} />}<b className="rp-display">{fmtLapTime(bestS)}</b></div>
         {gained >= 0.01 && <p><b>{gained.toFixed(2)}{'\u00a0'}s</b> found since your {log.fromStart ? 'first lap' : 'earlier best'}</p>}
       </div>
       {ideal != null && (

@@ -1,6 +1,8 @@
 // What the browser remembers: settings, driving aids and the player's best laps. Every access is guarded: with storage
 // blocked or full the game plays the same and simply forgets.
+import { streetOf } from './street'
 import { DEFAULT_ASSISTS, type Assists, type CoachLevel, type DriveCamera, type InputSettings } from './types'
+import type { PracticeCorner } from './practice'
 import { makeTrace, type LapColumns, type Trace } from './trace'
 
 const PREFIX = 'otp-drive-v1:'
@@ -64,7 +66,9 @@ const isSectors = (v: unknown): v is Sectors => Array.isArray(v) && v.length ===
 /** A track exported again may have a slightly different length: beyond this a lap is no longer the same lap. */
 const SAME_LENGTH_M = 40
 
-const lapKey = (kind: 'lap' | 'last' | 'log', raceId: string, a: Assists) => `${kind}:${raceId}:${assistsKey(a)}`
+/** The road a lap was driven on: the race, and for a street circuit where its walls stand. */
+const roadKey = (raceId: string) => { const s = streetOf(raceId); return s ? `${raceId}~${s.layout}` : raceId }
+const lapKey = (kind: 'lap' | 'last' | 'log', raceId: string, a: Assists) => `${kind}:${roadKey(raceId)}:${assistsKey(a)}`
 const round = (v: ArrayLike<number>, dp: number) => Array.from(v, (x) => Number(x.toFixed(dp)))
 
 /** Everything this game has stored, without its prefix. Empty when storage is blocked. */
@@ -84,28 +88,39 @@ function remove(key: string) {
   try { localStorage.removeItem(PREFIX + key) } catch { /* blocked: there is nothing to remove */ }
 }
 
+/** Full: practice goes first, then the "last laps" of other tracks. A best lap is never thrown away. */
+function writeLap(key: string, value: unknown): boolean {
+  if (write(key, value)) return true
+  for (const kind of ['try:', 'last:']) {
+    const spare = keys().filter((k) => k.startsWith(kind) && k !== key)
+    spare.forEach(remove)
+    if (spare.length && write(key, value)) return true
+  }
+  return false
+}
+
 export interface SavedLap { trace: Trace; sectors: Sectors | null }
+
+/** Every column there, equally long, and reaching the finish. */
+function whole(b: LapColumns): boolean {
+  if (!isTime(b.timeS) || !isTime(b.hz) || !Array.isArray(b.s) || b.s.length < 8) return false
+  const n = b.s.length
+  return [b.s, b.lat, b.v, b.throttle, b.brake, b.gear, b.drs].every((c) => Array.isArray(c) && c.length === n && c.every((x) => typeof x === 'number'))
+    && (n - 1) / b.hz >= b.timeS - 1e-3
+}
+const columns = (t: Trace): LapColumns => ({
+  hz: t.hz, timeS: t.timeS, s: round(t.s, 3), lat: round(t.lat, 2), v: round(t.v, 2), throttle: round(t.throttle, 2),
+  brake: Array.from(t.brake) as (0 | 1)[], gear: Array.from(t.gear), drs: Array.from(t.drs) as (0 | 1)[],
+})
 
 function loadLap(kind: 'lap' | 'last', raceId: string, a: Assists, length: number): SavedLap | null {
   const b = read<BestLap>(lapKey(kind, raceId, a))
-  if (!b || !isTime(b.timeS) || !isTime(b.hz) || !Array.isArray(b.s) || b.s.length < 8) return null
-  const n = b.s.length
-  if (![b.s, b.lat, b.v, b.throttle, b.brake, b.gear, b.drs].every((c) => Array.isArray(c) && c.length === n && c.every((x) => typeof x === 'number'))) return null
-  if (Math.abs(b.s[n - 1] - length) > SAME_LENGTH_M || (n - 1) / b.hz < b.timeS - 1e-3) return null
+  if (!b || !whole(b) || Math.abs(b.s[b.s.length - 1] - length) > SAME_LENGTH_M) return null
   return { trace: makeTrace(b, length), sectors: isSectors(b.sectors) ? b.sectors : null }
 }
 
 function saveLap(kind: 'lap' | 'last', raceId: string, a: Assists, t: Trace, sectors: Sectors | null): boolean {
-  const lap: BestLap = {
-    hz: t.hz, timeS: t.timeS, sectors, s: round(t.s, 3), lat: round(t.lat, 2), v: round(t.v, 2), throttle: round(t.throttle, 2),
-    brake: Array.from(t.brake) as (0 | 1)[], gear: Array.from(t.gear), drs: Array.from(t.drs) as (0 | 1)[],
-  }
-  const key = lapKey(kind, raceId, a)
-  if (write(key, lap)) return true
-  // Full: "last laps" of other tracks are the first to go. A best lap is never thrown away.
-  const spare = keys().filter((k) => k.startsWith('last:') && k !== key)
-  spare.forEach(remove)
-  return spare.length > 0 && write(key, lap)
+  return writeLap(lapKey(kind, raceId, a), { ...columns(t), sectors } satisfies BestLap)
 }
 
 export const loadBest = (raceId: string, a: Assists, length: number) => loadLap('lap', raceId, a, length)
@@ -143,13 +158,58 @@ export function loadLog(raceId: string, a: Assists, length: number): LapLog | nu
     fromStart: g.fromStart !== false, bestS: Math.min(g.bestS, ...times), sectors, times,
   }
 }
-export const saveLog = (raceId: string, a: Assists, g: LapLog) => write(lapKey('log', raceId, a), g)
+/** Numbers only, so it takes little room: practice makes way for it, laps need not. */
+const writeLog = (key: string, g: LapLog) => {
+  if (write(key, g)) return true
+  keys().filter((k) => k.startsWith('try:')).forEach(remove)
+  return write(key, g)
+}
+export const saveLog = (raceId: string, a: Assists, g: LapLog) => writeLog(lapKey('log', raceId, a), g)
+
+/** One corner's best attempt, and the stretch it was driven on. */
+interface SavedAttempt extends LapColumns { start: number; length: number; v0: number }
+const tryKey = (raceId: string, a: Assists, id: string) => `try:${roadKey(raceId)}:${assistsKey(a)}:${id}`
+/** Moved by more than this, metres or m/s, and it is another stretch: the times no longer compare. */
+const SAME_STRETCH = 0.5
+
+function readAttempt(raceId: string, a: Assists, c: PracticeCorner): SavedAttempt | null {
+  const b = read<SavedAttempt>(tryKey(raceId, a, c.id))
+  if (!b || typeof b !== 'object' || !whole(b)) return null
+  const same = (x: unknown, y: number) => typeof x === 'number' && Math.abs(x - y) <= SAME_STRETCH
+  return same(b.start, c.start) && same(b.length, c.length) && same(b.v0, c.v) && b.s[b.s.length - 1] >= c.length - 1 ? b : null
+}
+
+/** null when there is none, it cannot be read, or the corner now starts or ends somewhere else. */
+export function loadAttempt(raceId: string, a: Assists, c: PracticeCorner, lapLength: number): Trace | null {
+  const b = readAttempt(raceId, a, c)
+  return b && makeTrace(b, lapLength)
+}
+/** When full, other tracks' attempts make way, then this one's. Laps never do. */
+export function saveAttempt(raceId: string, a: Assists, c: PracticeCorner, t: Trace): boolean {
+  const key = tryKey(raceId, a, c.id)
+  const value: SavedAttempt = { ...columns(t), start: c.start, length: c.length, v0: c.v }
+  if (write(key, value)) return true
+  for (const here of [false, true]) {
+    const spare = keys().filter((k) => k.startsWith('try:') && k !== key && k.startsWith(`try:${roadKey(raceId)}:`) === here)
+    spare.forEach(remove)
+    if (spare.length && write(key, value)) return true
+  }
+  return false
+}
+/** Best time at each corner practised, by corner id, for a list of them. */
+export function attemptBests(raceId: string, a: Assists, corners: readonly PracticeCorner[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const c of corners) { const b = readAttempt(raceId, a, c); if (b) out.set(c.id, b.timeS) }
+  return out
+}
 
 /** Best counted time on every track driven, whatever the aids, for the list of tracks. */
 export function trackBests(): Map<string, number> {
   const out = new Map<string, number>()
   const note = (k: string, t: unknown) => {
-    const raceId = k.split(':')[1]
+    const road = k.split(':')[1]
+    const raceId = road.split('~')[0]
+    if (road !== roadKey(raceId)) return false
     if (isTime(t) && t < (out.get(raceId) ?? Infinity)) out.set(raceId, t)
     return isTime(t)
   }
@@ -169,9 +229,9 @@ export function trackBests(): Map<string, number> {
   return out
 }
 
-/** Forget every lap on this track, with any aids. */
+/** Forget every lap and attempt on this track, with any aids and between any walls. */
 export function clearTrack(raceId: string) {
-  for (const k of keys()) if (['lap', 'last', 'log'].some((kind) => k.startsWith(`${kind}:${raceId}:`))) remove(k)
+  for (const k of keys()) if (['lap', 'last', 'log', 'try'].some((kind) => k.startsWith(`${kind}:${raceId}:`) || k.startsWith(`${kind}:${raceId}~`))) remove(k)
 }
 
 /** What to drive against: your best lap, the lap you have just driven, or a real driver's. */

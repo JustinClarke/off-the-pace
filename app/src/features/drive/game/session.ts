@@ -1,11 +1,12 @@
 // One run on one track: the frame loop, the lap flow and the pause. No React and no DOM in here, so it can be tested.
 import { FINISHED, INVALID, LapTimer, SECTOR, STARTED, type LapResult } from '../core/lap'
 import type { LapBook, Outcome } from '../core/book'
+import { AttemptTimer, lastCorner, PracticeBook, practiceCorners, type Attempt, type PracticeCorner } from '../core/practice'
 import type { Reference } from '../core/reference'
 import type { ChaseMode } from '../core/store'
 import { newPose, poseAt, timeAt, type Trace } from '../core/trace'
 import { STEP, type Action, type CarPhysics, type CarSim, type Coach, type CoachLevel, type CoachNow, type Controls, type CornerNote, type DriveAudio, type DriveCamera, type DriveView, type GhostPose, type InputSource, type LoadedTrack } from '../core/types'
-import { clamp, wrapAngle } from '../../replay/onboard/math'
+import { clamp, mod, wrapAngle } from '../../replay/onboard/math'
 import { newPathPoint, sampleArray, samplePath } from '../../replay/onboard/track'
 import { feelOf, tapBrake, type Motors } from '../input/feel'
 import { CueGate } from './coaching'
@@ -18,6 +19,8 @@ export type PauseWhy = 'player' | 'away' | 'pad' | 'graphics'
 /** One of the three counts before the car is yours. */
 const COUNT_S = 0.75
 const WRONG_WAY_S = 0.7
+/** From the end of an attempt to the start of the next: long enough to read two words and a number. */
+export const PUT_BACK_S = 2
 
 /** Everything the HUD draws from. One object, refilled every frame. */
 export interface HudFrame {
@@ -39,6 +42,13 @@ export interface HudFrame {
   /** The player's own pedals, before any driving aid. */
   brake: number
   throttle: number
+  /**
+   * The corner being practised; null on full laps. Then `running`, `lapTime`, `valid`, `delta` and the ghost are the attempt's, and
+   * stay at its result once it is over, until the car is put back.
+   */
+  practice: PracticeCorner | null
+  /** The attempt is over and the car is about to be put back. */
+  over: boolean
 }
 
 export interface SessionEvents {
@@ -55,6 +65,11 @@ export interface SessionEvents {
   /** A corner is behind the car. `lap`: is it part of the lap being driven, or the end of the one just finished? null = no timed lap. */
   note(n: CornerNote, lap: 'this' | 'last' | null): void
   hud(f: HudFrame): void
+  /** Practice of this corner has begun; null = back to full laps. `invalid` and `note` come in practice too, the lap events never do. */
+  practice?(c: PracticeCorner | null): void
+  /** The car is at the start of the stretch. `best` is the attempt to beat, and the ghost. */
+  attemptStart?(c: PracticeCorner, best: Trace | null): void
+  attempt?(a: Attempt): void
 }
 
 export interface SessionParts {
@@ -119,11 +134,26 @@ export class Session {
   private gone = 0
   /** Times over the line since the car was last put at the start. */
   private crossed = 0
+  /** `gone` when the car was last put at a start. */
+  private placed = 0
+  /** Every corner that can be practised, in track order. */
+  readonly corners: readonly PracticeCorner[]
+  readonly attempt: AttemptTimer
+  private tries: PracticeBook
+  private corner: PracticeCorner | null = null
+  private toBeat: Trace | null = null
+  /** The gap the last attempt ended with. */
+  private endGap = NaN
+  /** Seconds until the car is put back; 0 = not waiting. */
+  private backIn = 0
 
   constructor(private readonly p: SessionParts) {
     this.camera = p.camera
     this.timer = new LapTimer(p.track.model.length, p.track.file.track.sectorS)
-    this.frameInfo = { car: this.drawn, ghost: this.ghost, ghostShown: false, ghostX: 0, ghostZ: 0, running: false, lapTime: 0, valid: true, delta: NaN, wrongWay: false, passed: 0, coach: null, brake: 0, throttle: 0 }
+    this.frameInfo = { car: this.drawn, ghost: this.ghost, ghostShown: false, ghostX: 0, ghostZ: 0, running: false, lapTime: 0, valid: true, delta: NaN, wrongWay: false, passed: 0, coach: null, brake: 0, throttle: 0, practice: null, over: false }
+    this.corners = practiceCorners(p.track, p.coach.plan)
+    this.attempt = new AttemptTimer(p.track.model.length)
+    this.tries = this.practiceBook()
     this.cues = new CueGate()
     this.setCoach(p.coachLevel, p.coachSound)
     this.follow()
@@ -147,6 +177,50 @@ export class Session {
   setBook(b: LapBook) {
     this.p.book = b
     this.follow()
+    this.tries.save()
+    this.tries = this.practiceBook()
+    // An attempt cannot be half with one set of aids and half with another.
+    if (this.corner) this.place()
+  }
+  private practiceBook() { return new PracticeBook(this.p.book.raceId, this.p.book.aids, this.p.track.model.length) }
+
+  /** The corner being practised, or null. */
+  get practice(): PracticeCorner | null { return this.corner }
+  /** Best counted attempt at a corner with these aids. */
+  bestAttempt(c: PracticeCorner): Trace | null { return this.tries.best(c) }
+
+  /** Drive this corner again and again. `count` for coming from a menu; without it the car is yours at once. */
+  practise(c: PracticeCorner, count = false) {
+    if (this.phase === 'lost') return
+    this.corner = c
+    this.p.on.practice?.(c)
+    // Before the first picture there is nothing to start: begin() does that.
+    if (this.phase === 'wait') this.place()
+    else this.restart(count)
+  }
+
+  /** Back to full laps, on the run to the line. */
+  leavePractice(count = true) {
+    if (!this.corner || this.phase === 'lost') return
+    this.corner = null
+    this.p.on.practice?.(null)
+    if (this.phase === 'wait') this.place()
+    else this.restart(count)
+  }
+
+  /** The corner the car is in or has most recently left since it was last put at the start; null before the first. */
+  lastDriven(): PracticeCorner | null {
+    const L = this.p.track.model.length
+    const c = lastCorner(this.corners, this.car.s, L)
+    return c && mod(this.car.s - c.turnIn, L) <= this.gone - this.placed ? c : null
+  }
+
+  /** "Try that again": the corner just driven, or the one being practised. */
+  again() {
+    const c = this.corner ?? this.lastDriven()
+    if (!c) return
+    if (this.corner) this.restart()
+    else this.practise(c)
   }
 
   /** How much the coach says, from the next frame on. It never touches the car or the lap. */
@@ -171,7 +245,7 @@ export class Session {
     if (this.phase === 'wait') this.countDown()
   }
 
-  /** Straight back to the run to the line. `count` gives the driver a moment to get their hands back on the controls. */
+  /** Straight back to the run to the line, or to the start of the corner being practised. `count` gives the driver a moment to get their hands back on the controls. */
   restart(count = false) {
     this.place()
     if (count) this.countDown()
@@ -184,21 +258,30 @@ export class Session {
     const s = this.car.s
     const half = Math.max(0, Math.min(sampleArray(model, model.halfL, s), sampleArray(model, model.halfR, s)) - 1.6)
     this.p.physics.reset(s, clamp(this.p.start.lat(s), -half, half), Math.min(22, this.p.start.v(s) * 0.6))
-    const was = this.timer.valid
-    this.timer.moved(this.car.s)
-    if (was && !this.timer.valid) this.spoiled('recover')
+    if (this.corner) {
+      if (this.attempt.moved(this.car)) this.spoiled('recover')
+    } else {
+      const was = this.timer.valid
+      this.timer.moved(this.car.s)
+      if (was && !this.timer.valid) this.spoiled('recover')
+    }
     this.settle()
   }
 
   pause(why: PauseWhy) {
-    if (this.phase === 'paused' || this.phase === 'lost' || (this.phase === 'wait' && why !== 'graphics')) return
+    // The graphics can go while the menu is up, and then there is nothing to carry on to.
+    if (this.phase === 'lost' || ((this.phase === 'wait' || this.phase === 'paused') && why !== 'graphics')) return
     this.quiet()
+    this.tries.save()
     this.p.view.coachNow(null)
     this.enter(why === 'graphics' ? 'lost' : 'paused', why)
   }
 
   resume() {
-    if (this.phase === 'paused') this.countDown()
+    if (this.phase !== 'paused') return
+    // Nothing is left of an attempt that was over: count down to the next one.
+    if (this.backIn > 0) this.place()
+    this.countDown()
   }
 
   nextCamera() {
@@ -215,6 +298,7 @@ export class Session {
     else if (a === 'pause') this.pause('player')
     else if (a === 'restart' && this.phase === 'run') this.restart()
     else if (a === 'recover' && this.phase === 'run') this.recover()
+    else if (a === 'again' && this.phase === 'run') this.again()
   }
 
   /** One screen frame. `now` in milliseconds. While paused the picture stands still and the menus read the buttons. */
@@ -226,6 +310,7 @@ export class Session {
     // Buttons first, then the sticks, then straight into the physics: nothing waits for the next frame.
     for (const a of input.takeActions()) this.act(a)
     if ((this.phase as Phase) === 'paused') return
+    if (this.phase === 'run' && this.backIn > 0 && (this.backIn -= Math.min(dt, MAX_FRAME_S)) <= 0) this.place()
     const c = input.poll(dt, physics.car.v)
     if (this.phase === 'wait') {
       this.draw(dt)
@@ -260,6 +345,7 @@ export class Session {
 
   dispose() {
     this.quiet()
+    this.tries.save()
     this.phase = 'paused'
   }
 
@@ -272,6 +358,12 @@ export class Session {
     if (this.downs > 0) this.downs--
     physics.step(this.ctl)
     if (physics.car.hit > this.knock) this.knock = physics.car.hit
+    if (this.corner) {
+      const ev = this.attempt.step(physics.car)
+      if (ev & INVALID) this.spoiled(this.attempt.why)
+      if (ev & FINISHED) this.attemptDone(this.corner)
+      return
+    }
     const had = this.timer.passed
     const ev = this.timer.step(physics.car)
     if (!ev) return
@@ -306,18 +398,38 @@ export class Session {
     this.p.on.lap(r, o, against)
   }
 
+  private attemptDone(c: PracticeCorner) {
+    const a = this.tries.finish(c, this.attempt.last!)
+    this.endGap = a.gapS
+    this.backIn = PUT_BACK_S
+    if (a.counted) this.p.audio.cue(a.best ? 'lap-best' : 'lap-slower')
+    this.p.on.attempt?.(a)
+  }
+
   private spoiled(why: LapResult['why']) {
     this.p.audio.cue('void')
     this.p.on.invalid(why)
   }
 
   private place() {
-    const L = this.p.track.model.length
-    const s = L - runUp(this.p.track)
-    this.p.physics.reset(s, this.p.start.lat(s), this.p.start.v(s))
+    const c = this.corner
+    const s = c ? c.start : this.p.track.model.length - runUp(this.p.track)
+    if (c) this.p.physics.reset(s, c.lat, c.v)
+    else this.p.physics.reset(s, this.p.start.lat(s), this.p.start.v(s))
     this.timer.reset(this.car.s)
     this.crossed = 0
+    this.placed = this.gone
+    this.backIn = 0
     this.settle()
+    // The car has just jumped: the one moment when a slow write goes unseen.
+    this.tries.save()
+    if (!c) {
+      this.attempt.stop()
+      return
+    }
+    this.toBeat = this.tries.best(c)
+    this.attempt.start(this.car, c.length)
+    this.p.on.attemptStart?.(c, this.toBeat)
   }
 
   /** The car has been moved: nothing may be drawn between the old place and the new one. */
@@ -328,6 +440,7 @@ export class Session {
     this.wrongFor = 0
     this.jolt = this.knock = 0
     this.ups = this.downs = 0
+    this.p.input.forget()
     this.p.coach.reset()
     this.cues.reset()
   }
@@ -376,7 +489,8 @@ export class Session {
     }
     const w = c.wheels
     const away = w[0] === 'verge' && w[1] === 'verge' && w[2] === 'verge' && w[3] === 'verge'
-    if (coachLevel === 'off' || away || this.frameInfo.wrongWay) return null
+    // An attempt that is over has no next corner: the car is about to be put back.
+    if (coachLevel === 'off' || away || this.frameInfo.wrongWay || this.backIn > 0) return null
     const cue = this.cues.next(now, this.gone)
     if (cue && coachSound) audio.cue(cue)
     if (cue === 'coach-brake') this.tapped = this.clock
@@ -385,24 +499,45 @@ export class Session {
 
   private draw(dt: number) {
     const { track, view, audio, on } = this.p
-    const rival = this.rival
     const f = this.frameInfo
     const t = this.timer
     blendCar(this.before, this.car, this.alpha, track.model.length, this.drawn)
     this.drawn.hit = this.phase === 'run' ? this.knock : 0
     // The picture is up to one step behind the physics, and so is the rival in it.
-    f.running = t.running
-    f.lapTime = t.lapTime
-    f.valid = t.valid
-    f.passed = t.passed
-    f.ghostShown = t.running && rival != null
-    if (t.running && rival) {
-      poseAt(rival, Math.max(0, t.lapTime - (1 - this.alpha) * STEP), this.ghost)
+    const late = (1 - this.alpha) * STEP
+    const c = this.corner
+    f.practice = c
+    f.over = c != null && this.backIn > 0
+    if (c) {
+      const a = this.attempt
+      const best = this.toBeat
+      f.running = true
+      f.lapTime = f.over ? a.last!.timeS : a.time
+      f.valid = a.valid
+      f.passed = 0
+      // The recording ends at the finish, and the ghost with it.
+      const at = Math.max(0, a.time - late)
+      f.ghostShown = best != null && a.running && at < best.timeS
+      if (f.ghostShown) {
+        poseAt(best!, at, this.ghost)
+        this.ghost.s = mod(c.start + this.ghost.s, track.model.length)
+      }
+      f.delta = f.over ? this.endGap : best && a.prog > 0 ? a.time - timeAt(best, a.prog) : NaN
+    } else {
+      const rival = this.rival
+      f.running = t.running
+      f.lapTime = t.lapTime
+      f.valid = t.valid
+      f.passed = t.passed
+      f.ghostShown = t.running && rival != null
+      if (f.ghostShown) poseAt(rival!, Math.max(0, t.lapTime - late), this.ghost)
+      f.delta = rival && t.running && t.prog > 0 ? t.lapTime - timeAt(rival, t.prog) : NaN
+    }
+    if (f.ghostShown) {
       const g = samplePath(track.model, this.ghost.s, this.at)
       f.ghostX = g.x - Math.cos(g.yaw) * this.ghost.lat
       f.ghostZ = g.z + Math.sin(g.yaw) * this.ghost.lat
     }
-    f.delta = rival && t.running && t.prog > 0 ? t.lapTime - timeAt(rival, t.prog) : NaN
     const p = samplePath(track.model, this.drawn.s, this.at)
     const away = Math.abs(wrapAngle(this.drawn.yaw - p.yaw)) > 1.9 && this.drawn.v > 3
     this.wrongFor = away ? this.wrongFor + dt : 0

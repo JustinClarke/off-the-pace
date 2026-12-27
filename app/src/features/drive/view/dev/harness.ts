@@ -91,7 +91,7 @@ class Actor {
     const kerb = sampleArray(m, lat < 0 ? m.kerbL : m.kerbR, this.s)
     for (let w = 0; w < 4; w++) {
       const past = Math.abs(lat + (w % 2 ? 0.8 : -0.8)) - half
-      car.wheels[w] = past < 0 ? 'road' : kerb > 0.12 && past < 1.35 * kerb ? 'kerb' : 'verge'
+      car.wheels[w] = past < 0 ? 'road' : kerb > 0.12 && past < 1.35 * kerb ? 'kerb' : m.paved ? 'paving' : 'verge'
     }
   }
 }

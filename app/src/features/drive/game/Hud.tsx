@@ -2,11 +2,12 @@
 import { forwardRef, type ReactNode } from 'react'
 import { fmtGap, fmtLapTime } from '../../replay/core/format'
 import type { LapResult } from '../core/lap'
+import type { Attempt, PracticeCorner } from '../core/practice'
 import { SPEC } from '../physics'
 import { CoachPanel } from './CoachHud'
 import type { MiniMap } from './map'
-import type { HudFrame } from './session'
-import type { Moment } from './words'
+import { PUT_BACK_S, type HudFrame } from './session'
+import { attemptWords, tryTime, type Moment } from './words'
 
 const LIGHTS = 12
 const LIGHTS_FROM = 9000
@@ -30,32 +31,53 @@ export function deltaText(d: number): string {
   return fmtGap(c === 0 ? 0 : Math.max(-99.99, Math.min(99.99, c)), 2)
 }
 
-interface Props { map: MiniMap; /** On the tag over the car being chased. */ tag: string; notes: string[]; aids: string; sectors: boolean; moment: ReactNode; children?: ReactNode }
+/** A running attempt: under a minute there is no minute to show, which also tells it from a lap at a glance. */
+const tryClock = (s: number) => (s < 60 ? `${Math.floor(s)}.${Math.floor((s % 1) * 10 + 1e-6)}` : clock(s))
 
-export const Hud = forwardRef<HTMLDivElement, Props>(function Hud({ map, tag, notes, aids, sectors, moment, children }, ref) {
+/** The names of the buttons on the device in use. */
+export interface HudKeys { again: string; restart: string; pause: string }
+
+interface Props {
+  map: MiniMap
+  /** On the tag over the car being chased. */
+  tag: string
+  notes: string[]; aids: string; sectors: boolean; moment: ReactNode; keys: HudKeys
+  /** The corner being practised, and its stretch on the map. */
+  practice: PracticeCorner | null; stretch: string | null
+  children?: ReactNode
+}
+
+export const Hud = forwardRef<HTMLDivElement, Props>(function Hud({ map, tag, notes, aids, sectors, moment, keys, practice, stretch, children }, ref) {
+  // The writer finds its places once, so everything it moves is always here; what does not belong to the moment is hidden by CSS.
   return (
-    <div className="dr-hud" ref={ref}>
-      <section className="dr-times" aria-label="Lap times">
+    <div className="dr-hud" data-practice={practice ? 'yes' : undefined} ref={ref}>
+      <section className="dr-times" aria-label={practice ? 'This attempt' : 'Lap times'}>
+        {practice && <p className="dr-practice"><span className="rp-label">Practice</span><b className="rp-display">{practice.label}</b></p>}
         <div className="dr-clock rp-display" data-h="clock"></div>
-        <dl>
+        <dl className="dr-lap-only">
           <div><dt>Last</dt><dd data-h="last">–:––.–––</dd></div>
           <div><dt>Best</dt><dd data-h="best">–:––.–––</dd></div>
         </dl>
+        <dl className="dr-try-only"><div><dt>Your best</dt><dd data-h="tryBest" /></div></dl>
         {sectors && (
-          <ol className="dr-sectors">
+          <ol className="dr-sectors dr-lap-only">
             {[0, 1, 2].map((i) => <li key={i} data-h={`sec${i}`}><span>S{i + 1}</span><b>––.–</b><em /></li>)}
           </ol>
         )}
-        <p className="dr-uncounted" data-h="void" hidden role="status">This lap will not count</p>
+        <p className="dr-uncounted" data-h="void" hidden role="status">{practice ? 'Will not count' : 'This lap will not count'}</p>
         {children}
+        <p className="dr-again" data-h="again" hidden><kbd>{keys.again}</kbd><span data-h="againText" /></p>
       </section>
 
-      <section className="dr-delta" data-h="delta" aria-label="Gap at this point of the lap">
+      <section className="dr-delta" data-h="delta" aria-label={practice ? 'Gap to your best attempt' : 'Gap at this point of the lap'}>
         <div className="dr-delta-n rp-display" data-h="deltaN"></div>
         <div className="dr-delta-bar"><i data-h="deltaBar" /></div>
         <div className="rp-label" data-h="deltaL">Lap starts at the line</div>
       </section>
       {moment}
+      <div className="dr-attempt" data-h="try" hidden role="status" style={{ '--back': `${PUT_BACK_S}s` } as React.CSSProperties}>
+        <p className="rp-display" data-h="tryHead" /><b className="rp-display" data-h="tryTime" /><i />
+      </div>
       <CoachPanel />
       <p className="dr-note" data-h="note" hidden role="status">Wrong way</p>
 
@@ -63,6 +85,7 @@ export const Hud = forwardRef<HTMLDivElement, Props>(function Hud({ map, tag, no
         <svg viewBox={`0 0 ${map.w} ${map.h}`} aria-hidden="true">
           <path className="dr-map-road" d={map.path} />
           <path className="dr-map-line" d={map.line} />
+          {stretch && <path className="dr-map-stretch" d={stretch} />}
         </svg>
         <i className="dr-dot dr-dot-rival" data-h="dotR" hidden />
         <i className="dr-dot dr-dot-me" data-h="dotM" />
@@ -84,18 +107,20 @@ export const Hud = forwardRef<HTMLDivElement, Props>(function Hud({ map, tag, no
       <footer className="dr-foot">
         <span>{aids}</span>
         {notes.map((n) => <span key={n}>{n}</span>)}
+        {practice && <span><kbd>{keys.restart}</kbd> Try again <kbd>{keys.pause}</kbd> Full laps</span>}
       </footer>
     </div>
   )
 })
 
 /** A lap's own moment, in the place of the gap, which has nothing to say in the first seconds of a lap. */
-export function MomentCard({ m }: { m: Moment }) {
+export function MomentCard({ m, children }: { m: Moment; /** What it earned, or what to aim for next. */ children?: ReactNode }) {
   return (
     <div className="dr-moment" data-kind={m.kind} role="status">
       <p className="rp-display">{m.head}</p>
       <b className="rp-display">{m.time}</b>
       <span>{m.foot}</span>
+      {children}
     </div>
   )
 }
@@ -113,6 +138,8 @@ export class HudWriter {
   private clockS = 0
   private tagAt = 0
   private chased: string | null = null
+  /** In practice: the time to beat at this corner, or null. */
+  private toBeat: number | null = null
 
   constructor(root: HTMLElement, private readonly map: MiniMap) {
     root.querySelectorAll<HTMLElement>('[data-h]').forEach((e) => { this.el[e.dataset.h!] = e })
@@ -187,20 +214,23 @@ export class HudWriter {
     if (this.clockS < this.wait) return
     this.wait = this.clockS + TEXT_S
     this.digits('speed', INTS[Math.min(499, Math.round(Math.hypot(c.v, c.vLat) * 3.6))])
-    if (this.clockS > this.quietUntil) this.digits('clock', clock(f.lapTime))
+    if (this.clockS > this.quietUntil) this.digits('clock', !f.practice ? clock(f.lapTime) : f.over ? tryTime(f.lapTime) : tryClock(f.lapTime))
     this.state('clock', f.valid ? '' : 'void')
-    const known = Number.isFinite(f.delta)
-    if (known) this.digits('deltaN', deltaText(f.delta))
-    this.state('delta', !known ? (this.chased || !f.running || f.lapTime < FIRST_WORDS_S ? 'wait' : 'none') : f.delta < -0.005 ? 'ahead' : f.delta > 0.005 ? 'behind' : 'level')
-    this.text('deltaL', known ? this.chased! : this.chased ? 'Lap starts at the line' : 'Your first counted lap is the one to beat')
-    const w = known ? Math.max(-1, Math.min(1, f.delta / 2)) : 0
+    // At the very start of an attempt there is no gap yet, and none is what it is.
+    const delta = f.practice && this.toBeat != null && !Number.isFinite(f.delta) ? 0 : f.delta
+    const known = Number.isFinite(delta)
+    if (known) this.digits('deltaN', deltaText(delta))
+    this.state('delta', !known ? (!f.practice && (this.chased || !f.running || f.lapTime < FIRST_WORDS_S) ? 'wait' : 'none') : delta < -0.005 ? 'ahead' : delta > 0.005 ? 'behind' : 'level')
+    this.text('deltaL', f.practice ? 'to your best' : known ? this.chased! : this.chased ? 'Lap starts at the line' : 'Your first counted lap is the one to beat')
+    const w = known ? Math.max(-1, Math.min(1, delta / 2)) : 0
     const q = Math.round(w * 100) / 100
     if (this.shown.deltaBar !== q) {
       this.shown.deltaBar = q
       this.el.deltaBar.style.transform = `scaleX(${-q})`
     }
     this.show('note', f.wrongWay)
-    this.show('void', f.running && !f.valid)
+    // The result of an attempt says it already.
+    this.show('void', f.running && !f.valid && !f.over)
   }
 
   private dot(key: string, x: number, z: number) {
@@ -212,6 +242,29 @@ export class HudWriter {
   chasing(label: string | null) {
     this.chased = label
     this.wait = 0
+  }
+
+  /** The car is at the start of an attempt, with this time to beat. */
+  attemptStart(bestS: number | null) {
+    this.toBeat = bestS
+    this.text('tryBest', bestS == null ? 'No time' : tryTime(bestS))
+    this.show('try', false)
+    this.wait = 0
+  }
+  /** What it came to, in the place of the gap, until the car is put back. */
+  attempt(a: Attempt) {
+    const w = attemptWords(a)
+    this.text('tryHead', w.head)
+    this.text('tryTime', w.time)
+    this.el.try.dataset.kind = w.kind
+    this.show('try', true)
+    if (a.best) this.text('tryBest', w.time)
+    this.wait = 0
+  }
+  /** What the "that corner again" button would do now; null = nothing worth saying. */
+  offer(text: string | null) {
+    if (text != null) this.text('againText', text)
+    this.show('again', text != null)
   }
 
   /** The rival's name over their car, once they are far enough away for it not to cover the road. */
@@ -258,8 +311,10 @@ export class HudWriter {
       delete e.dataset.fresh
     }
   }
+  /** From laps to practice or back: nothing of the one stays up in the other. */
   restart() {
     this.clearSectors()
+    this.show('try', false)
     this.quietUntil = 0
     this.wait = 0
   }

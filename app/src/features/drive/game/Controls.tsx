@@ -8,18 +8,20 @@ const PLAYSTATION: Pos[] = [
   { does: 'Brake', x: 47, y: 14, side: 'l', row: 0 },
   { does: 'Change camera', x: 47, y: 24, side: 'l', row: 1 },
   { does: 'Back to the track', x: 66, y: 33, side: 'l', row: 2 },
-  { does: 'Steer', x: 74, y: 76, side: 'l', row: 3 },
+  { does: 'Try that corner again', x: 47, y: 57, side: 'l', row: 3 },
+  { does: 'Steer', x: 74, y: 76, side: 'l', row: 4 },
   { does: 'Accelerate', x: 153, y: 14, side: 'r', row: 0 },
   { does: 'Pause', x: 134, y: 33, side: 'r', row: 1 },
   { does: 'Open or close DRS', x: 153, y: 38, side: 'r', row: 2 },
   { does: 'Shift up', x: 153, y: 62, side: 'r', row: 3 },
   { does: 'Shift down', x: 141, y: 50, side: 'r', row: 4 },
-  { does: 'Restart the lap', x: 100, y: 38, side: 'l', row: 4 },
+  { does: 'Restart the lap', x: 100, y: 38, side: 'l', row: 5 },
 ]
 /** An Xbox pad has its left stick where the d-pad is, and restarts from the right stick. */
-const XBOX: Pos[] = PLAYSTATION.map((p) => (p.does === 'Steer' ? { ...p, x: 47, y: 50 } : p.does === 'Restart the lap' ? { ...p, x: 126, y: 76, side: 'l' } : p))
+const XBOX_AT: Record<string, Partial<Pos>> = { Steer: { x: 47, y: 50, row: 3 }, 'Try that corner again': { x: 74, y: 85, row: 4 }, 'Restart the lap': { x: 126, y: 76 } }
+const XBOX: Pos[] = PLAYSTATION.map((p) => ({ ...p, ...XBOX_AT[p.does] }))
 
-const ROW = 26
+const ROW = 23
 const rowY = (r: number) => 14 + r * ROW
 
 export function ControlsDiagram({ device, manual }: { device: InputDevice; manual: boolean }) {
@@ -38,7 +40,7 @@ export function ControlsDiagram({ device, manual }: { device: InputDevice; manua
     return xbox ? b.xbox : b.playstation
   }
   return (
-    <svg className="dr-pad" viewBox="-118 0 436 134" role="img" aria-label={spots.map((p) => `${name(p.does)}: ${p.does}`).join('. ')}>
+    <svg className="dr-pad" viewBox="-134 0 462 142" role="img" aria-label={spots.map((p) => `${name(p.does)}: ${p.does}`).join('. ')}>
       <g className="dr-pad-body">
         <path d="M37 13q10-6 22 0M141 13q12-6 22 0" />
         <path d="M34 26q14-8 30-3h72q16-5 30 3c10 12 22 60 22 78 0 16-18 20-27 5l-13-22H52l-13 22c-9 15-27 11-27-5 0-18 12-66 22-78Z" />

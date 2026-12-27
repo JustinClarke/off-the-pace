@@ -1,5 +1,5 @@
 // A player who knows nothing but the coach: their feet follow CoachNow, late and roughly. Hands follow the plan's line.
-import { STEP, type Assists, type CoachNow, type CoachPhase, type CornerNote, type LoadedTrack } from '../../core/types'
+import { outside, STEP, type Assists, type CoachNow, type CoachPhase, type CornerNote, type LoadedTrack } from '../../core/types'
 import { createCar, SPEC } from '../../physics'
 import { driver, plan as follow } from '../../physics/__tests__/autopilot'
 import { sampleArray } from '../../../replay/onboard/track'
@@ -150,7 +150,7 @@ export function drivePupil(t: LoadedTrack, o: Pupil = {}, log = false): Outing {
       if (car.hit > 1 && t0 >= 0) out.hits++
       if (car.slipRear > 1.2 && t0 >= 0) out.slipS += STEP
     }
-    const gone = car.wheels.filter((w) => w === 'verge').length >= 3
+    const gone = car.wheels.filter(outside).length >= 3
     if (gone && t0 >= 0) out.offS += DT
     if (gone && !wasOff && t0 >= 0) {
       out.offs++

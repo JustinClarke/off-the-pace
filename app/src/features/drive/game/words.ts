@@ -1,12 +1,15 @@
 // What to say about a lap. Good news first, if there is any; never praise that the times do not bear out.
-import { fmtLapTime, surname } from '../../replay/core/format'
+import { fmtGap, fmtLapTime, surname } from '../../replay/core/format'
 import type { Outcome } from '../core/book'
 import type { LapResult } from '../core/lap'
+import type { Attempt } from '../core/practice'
 import { headlines, type ZoneResult } from '../core/review'
 import type { ChaseMode } from '../core/store'
-import type { CornerNote, GhostInfo } from '../core/types'
+import type { Medal } from '../core/targets'
+import type { CornerNote, GhostInfo, InputDevice } from '../core/types'
+import { BINDINGS } from '../input'
 
-export interface Done { n: number; result: LapResult; outcome: Outcome; review: ZoneResult[]; /** Who was being chased, as in "ahead of ...". */ who: string; /** What the coach saw, corner by corner. The last corner's may come just after the line. */ notes: CornerNote[] }
+export interface Done { n: number; result: LapResult; outcome: Outcome; review: ZoneResult[]; /** Who was being chased, as in "ahead of ...". */ who: string; /** What the coach saw, corner by corner. The last corner's may come just after the line. */ notes: CornerNote[]; /** The medal this lap has just earned. */ won?: Medal | null }
 export interface Moment { kind: 'best' | 'good' | 'plain'; head: string; time: string; foot: string }
 
 export const WHY: Record<NonNullable<LapResult['why']>, string> = {
@@ -58,4 +61,25 @@ export function momentOf(d: Done): Moment | null {
   if (o.verdict === 'faster') return { kind: 'good', head: 'Quicker', time, foot: gap }
   const up = improvement(d)
   return { kind: up ? 'good' : 'plain', head: up?.short ?? `Lap ${d.n}`, time, foot: gap }
+}
+
+/** An attempt takes seconds, not minutes: "12.345". */
+export const tryTime = (s: number) => (s < 59.9995 ? s.toFixed(3) : fmtLapTime(s))
+
+export interface AttemptWords { kind: 'best' | 'plain' | 'void'; head: string; time: string }
+/** To be read in under two seconds at speed: two words, or the gap, and the time. */
+export function attemptWords(a: Attempt): AttemptWords {
+  const time = tryTime(a.timeS)
+  if (!a.counted) return { kind: 'void', head: 'Did not count', time }
+  if (a.first) return { kind: 'best', head: 'Time to beat', time }
+  // A gap that would read 0.000 is not worth its digits.
+  const gap = Math.abs(a.gapS) < 0.0005 ? '' : fmtGap(a.gapS, 3)
+  if (a.best) return { kind: 'best', head: `New best ${gap}`.trim(), time }
+  return { kind: 'plain', head: gap || 'Level', time }
+}
+
+/** What to press, by its name on the device in use. Where two keys do the same, the first. */
+export function buttonFor(does: string, d: InputDevice): string {
+  const b = BINDINGS.find((x) => x.does === does)!
+  return d.kind === 'keyboard' ? b.keyboard.split(/,? or /)[0] : d.family === 'xbox' ? b.xbox : b.playstation
 }

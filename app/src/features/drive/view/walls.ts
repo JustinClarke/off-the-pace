@@ -3,7 +3,9 @@
 import * as THREE from 'three'
 import { buildBarriers } from '../../replay/onboard/scenery'
 import type { TrackModel } from '../../replay/onboard/track'
+import { glslColour } from './day'
 import { DUSK_GLSL, NOISE_GLSL, type DuskUniforms } from './dusk'
+import type { Identity } from './identity'
 
 /** scenery.ts builds no wall where the verge is narrower than this. */
 const REPLAY_GAP = 1.3
@@ -12,12 +14,14 @@ const REPLAY_GAP = 1.3
 const INSET = 0.25
 
 /** Every wall exactly where the physics has it, with none missing: an unseen wall is a lie. */
-export function buildWalls(track: TrackModel, u: DuskUniforms, side: THREE.Texture): THREE.Mesh[] {
+export function buildWalls(track: TrackModel, u: DuskUniforms, side: THREE.Texture, walls?: Identity['walls']): THREE.Mesh[] {
   const out = (v: Float32Array) => v.map((q) => q + INSET)
   const m: TrackModel = { ...track, vergeL: out(track.vergeL), vergeR: out(track.vergeR) }
   const barrier = buildBarriers(m, u)
   const old = barrier.material as THREE.ShaderMaterial
-  barrier.material = wallMaterial(old.vertexShader, u, side, track.length)
+  const material = wallMaterial(old.vertexShader, u, side, track.length)
+  if (walls) material.fragmentShader = wallShader(material.fragmentShader, walls).text
+  barrier.material = material
   old.dispose()
   const gaps = gapWalls(m, barrier)
   return gaps ? [barrier, gaps] : [barrier]
@@ -79,6 +83,36 @@ function wallMaterial(vertexShader: string, u: DuskUniforms, side: THREE.Texture
         #include <colorspace_fragment>
       }`.replace('void main()', () => 'float band1(float x, float a, float w) { return 1.0 - smoothstep(a, a + w, x); }\n      void main()'),
   })
+}
+
+/**
+ * A street circuit's walls: steel rail nearly all the way, a few plain panels, an end post now and then. No concrete. Returns
+ * the new text, and whether a part it replaces was not found.
+ */
+export function wallShader(src: string, w: NonNullable<Identity['walls']>): { text: string; missing: string[] } {
+  const start = src.indexOf('float run = floor(s / 48.0)')
+  const end = src.indexOf('c *= (0.55 + 0.45 * smoothstep(-0.1, 0.5, h))')
+  if (start < 0 || end < 0) return { text: src, missing: ['the wall kinds'] }
+  const n = w.panelColours.length
+  const colours = w.panelColours.map((hex, i) => `${i < n - 1 ? `b < ${((i + 1) / n).toFixed(3)} ? ` : ''}${glslColour(hex, 0.85)}`).join(' : ')
+  const post = !w.endPosts ? '' : /* glsl */ `
+        c = mix(c, ${glslColour(w.endPosts, 0.85)}, band1(abs(fract(s / 96.0) - 0.5) * 96.0, 0.15, fs));`
+  const body = /* glsl */ `float pick = hash(vec2(floor(s / 24.0), 3.7)), joint = abs(fract(s / 4.0) - 0.5) * 4.0;
+        vec3 c;
+        if (pick < ${w.rail.toFixed(3)}) {
+          // Three rails of galvanised steel on posts, dark between them.
+          float rail = abs(fract(clamp(h, 0.0, 0.89) * 3.35) - 0.5) * 2.0;
+          float far = smoothstep(0.08, 0.3, fh);
+          c = ${glslColour(w.railColour, 0.9)} * mix(0.62 + 0.55 * (1.0 - rail * rail), 0.95, far);
+          c *= 1.0 - 0.8 * smoothstep(0.74, 0.86, rail) * (1.0 - far);
+          c *= 1.0 - 0.5 * (1.0 - smoothstep(0.06, 0.06 + fs, joint));
+        } else {
+          float b = hash(vec2(floor(s / 24.0), 9.1));
+          c = ${colours};
+          c *= 1.0 - 0.6 * (1.0 - smoothstep(0.03, 0.03 + fs, abs(fract(s / 4.0) - 0.5) * 4.0));
+        }${post}
+        `
+  return { text: src.slice(0, start) + body + src.slice(end), missing: [] }
 }
 
 /** Above the wall, metres. */

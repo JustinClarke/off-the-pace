@@ -8,10 +8,19 @@ import { newPathPoint, sampleArray, samplePath, type TrackModel } from '../../re
 import type { CarSim, CoachLevel, CoachNow, CoachPlan, DriveCamera, DriveView, GhostKind, GhostPose, LoadedTrack, Verdict, ViewOptions } from '../core/types'
 import { DriveCam } from './camera'
 import { CoachLive, lineOfPlan, paintPlan } from './coachLine'
+import { dayGlsl, dayRig, dayUniforms, toDay } from './day'
 import { GhostCar, PlayerCar, type GhostScreen } from './car'
-import { aimEye, buildSky, duskUniforms, lightRig, type DuskUniforms } from './dusk'
+import { DUSK_GLSL, aimEye, buildSky, duskUniforms, lightRig, type DuskUniforms } from './dusk'
 import { Effects } from './effects'
 import { FIRE_AT, Flourish } from './flourish'
+import { identityOf, type DayLight } from './identity'
+import { buildTown, planTown } from './town'
+import { buildLandmarks, planLandmarks } from './landmarks'
+import { buildPlants, planTrees } from './trees'
+import { buildProps, planStands, planStreetLamps } from './props'
+import { addLat, bakeShade, type Shade } from './shade'
+import { buildTunnel, exposureAt, insideAt, type Tunnel } from './tunnel'
+import { Shore, buildBoats, buildQuay, buildWater, planBoats, shapeGround } from './water'
 import { buildLine, type LineModel } from './line'
 import { CoachMarks } from './marks'
 import { MAST_H, lampLight, planWorld, seedOf, type Placed } from './plan'
@@ -62,6 +71,18 @@ export class DriveStage implements DriveView, DriveViewExtras {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(60, 1, 0.22, 5000)
   private readonly track: TrackModel
+  private readonly day: DayLight | null
+  private tunnels: Tunnel[] = []
+  private readonly sun = new THREE.DirectionalLight(0xffc49c, 0.7)
+  private readonly lampsCalm = { value: 0 }
+  private readonly skyFill = new THREE.Color(0xcfe0f5)
+  private readonly lampFill = new THREE.Color(0xffc890)
+  /** Seconds left of easing the exposure after a jump. */
+  private settling = 0
+  private shade: Shade | null = null
+  /** How much sun is on the car, eased; and where its shadow falls in full sun. */
+  private sunOnCar = 1
+  private readonly cast = new THREE.Vector3()
   private readonly u: DuskUniforms
   private readonly env: THREE.WebGLRenderTarget
   private readonly sky: THREE.Mesh
@@ -130,45 +151,91 @@ export class DriveStage implements DriveView, DriveViewExtras {
     this.line = buildLine(track, t.file.racingLine, data.corners)
     this.cam = new DriveCam(track, o.camera)
     const seed = seedOf(t.file.raceId)
+    const identity = identityOf(t.file.raceId)
+    const day = (this.day = (identity?.light === 'day' && identity.day) || null)
     const u = (this.u = duskUniforms(track.yaw[0] + GLOW_AT, FOG_K))
+    if (day) dayUniforms(u, day)
 
     const pm = new THREE.PMREMGenerator(r)
-    const studio = lightRig(track.yaw[0] + GLOW_AT)
+    const studio = day ? dayRig(day) : lightRig(track.yaw[0] + GLOW_AT)
     this.env = pm.fromScene(studio, 0.03)
     disposeTree(studio)
     pm.dispose()
     this.scene.environment = this.env.texture
     this.scene.environmentIntensity = 0.62
-    const low = new THREE.DirectionalLight(0xffc49c, 0.7)
+    const low = this.sun
     low.position.set(u.uSun.value.x, 0.3, u.uSun.value.z)
     this.flood.position.set(-0.3, 1, 0.2)
     this.scene.add(low, this.flood)
+    if (day) {
+      // The sun where it was the warm glow, the sky where it was the floodlight.
+      r.toneMappingExposure = day.exposure
+      this.scene.environmentIntensity = 0.8
+      low.color.set(0xfff0d8)
+      low.intensity = 2.6
+      low.position.copy(u.uSun.value)
+      this.flood.color.set(0xcfe0f5)
+      this.flood.intensity = 0.5
+    }
 
     const ground = buildTerrain(track, u)
+    const shore = identity?.water ? new Shore(track, identity.water) : null
+    if (identity) shapeGround(ground, track, identity, shore)
     const heights = new Heights(ground)
-    const plan = planWorld(track, this.line, seed, heights.at)
+    const plan = planWorld(track, this.line, seed, heights.at, identity)
     paintGround(ground, u, heights.shade(plan.trees))
     this.masts = plan.masts
     this.lamp = lampLight(track, plan.masts)
-    const side = sideStrip(track, this.line, plan.gravelL, plan.gravelR, this.lamp)
+    // A paved circuit has no gravel: those two channels carry how far the walls are, for the paving to end against.
+    const beside = identity?.verge
+      ? [track.vergeL.map((v) => v / 20), track.vergeR.map((v) => v / 20)]
+      : [plan.gravelL, plan.gravelR]
+    const side = sideStrip(track, this.line, beside[0], beside[1], this.lamp)
 
     this.sky = buildSky(u, seed)
     this.road = new Road(track, u)
-    this.paint = new RoadPaint(this.road, track, this.line, u, side)
-    this.signs = new Signs(track, this.line, u)
+    this.paint = new RoadPaint(this.road, track, this.line, u, side, identity?.verge)
+    this.signs = new Signs(track, this.line, u, identity?.boards)
+    const walls = buildWalls(track, u, side, identity?.walls)
     this.marks = new CoachMarks(track, u)
     const kit = buildKit(u, plan.masts, plan.stands, plan.posts)
     this.scene.add(
-      this.sky, ground, this.road.group, ...buildWalls(track, u, side), this.signs.mesh,
-      kit.masts, kit.stands, kit.posts, buildTrees(u, plan.trees), this.streaks.lines,
+      this.sky, ground, this.road.group, ...walls, this.signs.mesh,
+      kit.masts, kit.stands, kit.posts, this.streaks.lines,
     )
+    if (plan.trees.length) this.scene.add(buildTrees(u, plan.trees))
     let garages = buildGarages(track, u)
     if (garages && !trimGarages(garages, track)) {
       disposeTree(garages)
       garages = null
     }
     if (garages) lightGarages(garages, u)
-    for (const part of [buildBridgeUnderside(track, u), garages, buildBanks(track, u, heights.at, plan.clear), buildFence(track, u, plan)]) if (part) this.scene.add(part)
+    for (const part of [buildBridgeUnderside(track, u), garages, buildBanks(track, u, heights.at, plan.clear, identity?.bank), buildFence(track, u, plan)]) if (part) this.scene.add(part)
+    this.tunnels = identity?.tunnels ?? []
+    if (identity) {
+      const light = day ? dayGlsl(day, this.tunnels) : DUSK_GLSL
+      if (identity.water && shore) {
+        this.scene.add(
+          buildWater(u, identity.water, shore, light), buildQuay(u, identity.water, shore, light, this.tunnels),
+          ...buildBoats(u, planBoats(track, identity.water, shore, seed), identity.water.y, light),
+        )
+      }
+      // What has a place of its own goes in first; the town is fitted round it, and the trees round both.
+      const landmarks = planLandmarks(track, identity, heights.at)
+      const stands = planStands(track, identity, plan.clear)
+      const blocks = identity.town ? planTown(track, this.line, identity, plan.clear, heights.at, shore, seed, [...landmarks, ...stands]) : []
+      const plants = identity.trees ? planTrees(track, this.line, identity, plan.clear, heights.at, shore, [...landmarks, ...stands, ...blocks], seed) : []
+      const lamps = planStreetLamps(track, this.line, identity, plan.clear)
+      if (identity.town) this.scene.add(buildTown(u, blocks, identity.town.palette, light))
+      if (landmarks.length) this.scene.add(buildLandmarks(u, landmarks, light))
+      if (stands.length || lamps.length) this.scene.add(buildProps(u, stands, lamps, identity.lamps?.high ?? 8, light))
+      if (plants.length) this.scene.add(buildPlants(u, plants, light))
+      if (day?.shade) {
+        this.shade = bakeShade(track, u.uSun.value, [...landmarks, ...stands, ...blocks], plants)
+        for (const w of walls) addLat(w, track)
+      }
+      if (this.tunnels.length) this.scene.add(...buildTunnel(u, track, this.tunnels, light, this.lampsCalm))
+    }
     // Twenty boxes, eight metres apart, either side of the road: how any grid is painted. Nobody's place is implied.
     const width = Math.min(track.halfL[0], track.halfR[0])
     this.scene.add(buildGridBoxes(track, Array.from({ length: 20 }, (_, i) => ({ dist: -6 - i * 8, lat: (i % 2 ? 1 : -1) * width * 0.45 }))))
@@ -196,6 +263,18 @@ export class DriveStage implements DriveView, DriveViewExtras {
     this.glowAt = LAMPS + plan.masts.length
     this.glow = new Glow(this.glowAt + CAR_GLOWS, u)
     this.scene.add(this.glow.points)
+
+    if (day) {
+      const sun = u.uSun.value
+      this.cast.set(-sun.x, 0, -sun.z).normalize().multiplyScalar(0.5)
+      this.car.shadow.copy(this.cast)
+      this.streaks.most = 0.12
+      this.effects.sparkCover = 0.8
+      this.effects.smoke.splice(0, 3, 0.79, 0.776, 0.749)
+      this.effects.dust.splice(0, 3, 0.74, 0.7, 0.62)
+      const { missing } = toDay(this.scene, day, this.tunnels, { shade: this.shade ?? undefined, kerbRed: identity?.verge?.kerbRed, rock: identity?.rock, sky: identity?.sky })
+      if (missing.length) console.warn('A shader has changed; some of the daylight is missing', missing)
+    }
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     this.resize(host.clientWidth || 1, host.clientHeight || 1)
@@ -377,7 +456,8 @@ export class DriveStage implements DriveView, DriveViewExtras {
     this.paint.set(this.guide, Math.max(0, car.v))
     this.paint.setCoach(shown, this.coachLine, marks, this.coachFull)
     this.marks.update(shown, car.s, marks)
-    this.flood.intensity = 0.35 + 1.5 * sampleArray(track, this.lamp, car.s)
+    if (!this.day) this.flood.intensity = 0.35 + 1.5 * sampleArray(track, this.lamp, car.s)
+    else this.roofed(car.s, car.lat, step)
     this.streaks.update(car, this.calm)
     this.flourish.update(step, this.calm, this.effects)
 
@@ -393,11 +473,35 @@ export class DriveStage implements DriveView, DriveViewExtras {
     this.stats.cpuMs = performance.now() - wall
   }
 
+  /** In daylight: what a roof overhead does to the car's light and the exposure. Only numbers are set. */
+  private roofed(at: number, lat: number, dt: number) {
+    const day = this.day!
+    const s = mod(at, this.track.length)
+    const k = insideAt(this.tunnels, s)
+    // Buildings' shade, taken off the sun alone; slower when calm.
+    const lit = this.shade ? this.shade.at(s, lat) : 1
+    this.sunOnCar = this.cam.cutNow ? lit : damp(this.sunOnCar, lit, this.calm ? 0.5 : 0.15, dt)
+    this.sun.intensity = 2.6 * (1 - k) * this.sunOnCar
+    // In shade or under the roof the patch under the car returns to the middle.
+    this.car.shadow.copy(this.cast).multiplyScalar(this.sunOnCar * (1 - k))
+    this.flood.intensity = 0.5 + 0.6 * k
+    this.flood.color.lerpColors(this.skyFill, this.lampFill, k)
+    this.scene.environmentIntensity = 0.8 - 0.5 * k
+    this.lampsCalm.value = this.calm ? 1 : 0
+    const want = exposureAt(this.tunnels, s, day.exposure, this.calm)
+    if (this.cam.cutNow) this.settling = 0.3
+    this.settling = Math.max(0, this.settling - dt)
+    const r = this.renderer
+    r.toneMappingExposure = this.settling > 0 ? damp(r.toneMappingExposure, want, 0.08, dt) : want
+  }
+
   private lights(car: Readonly<CarSim>, ghost: GhostPose | null) {
     const { glow, camera } = this
+    // A lamp has more to shine against in daylight.
+    const bright = this.day ? 1.6 : 1
     for (let i = 0; i < LAMPS; i++) {
       const l = this.lamps[i]
-      glow.set(i, l.x, l.y, l.z, i < this.lit ? 2.4 : 0, 1.6, 0.05, 0.03)
+      glow.set(i, l.x, l.y, l.z, i < this.lit ? 2.4 : 0, 1.6 * bright, 0.05 * bright, 0.03 * bright)
     }
     const fl = this.u.uFlash.value
     for (let i = 0; i < this.masts.length; i++) {
@@ -410,10 +514,12 @@ export class DriveStage implements DriveView, DriveViewExtras {
     const b = smoothstep(0.03, 0.5, car.brake)
     const p = camera.position
     const behind = (p.x - e[12]) * e[0] + (p.y - e[13]) * e[1] + (p.z - e[14]) * e[2] < 0
+    // The player's own is six metres away: less, in daylight, or it smears pink over the pale car.
+    const own = this.day ? 0.4 : 1
     const lamp = (up: number, size: number, power: number) => {
       const lx = REAR_LIGHT[0]
       const ly = REAR_LIGHT[1] + up
-      glow.set(k++, e[0] * lx + e[4] * ly + e[12], e[1] * lx + e[5] * ly + e[13], e[2] * lx + e[6] * ly + e[14], behind ? size : 0, 1.5 * power, 0.05 * power, 0.035 * power)
+      glow.set(k++, e[0] * lx + e[4] * ly + e[12], e[1] * lx + e[5] * ly + e[13], e[2] * lx + e[6] * ly + e[14], behind ? size : 0, 1.5 * power * own, 0.05 * power * own, 0.035 * power * own)
     }
     lamp(0, 0.45 + 0.65 * b, 0.12 + 0.95 * b)
     lamp(0.52, 0.5 * b, 0.75 * b)
@@ -425,7 +531,7 @@ export class DriveStage implements DriveView, DriveViewExtras {
     // It shows its brake light too: the most useful thing it can tell you.
     const f = g.frame.elements
     const [rx, ry] = REAR_LIGHT
-    glow.set(k, f[0] * rx + f[4] * ry + f[12], f[1] * rx + f[5] * ry + f[13], f[2] * rx + f[6] * ry + f[14], ghost?.brake ? 0.9 * a : 0, 1.1, 0.04, 0.03)
+    glow.set(k, f[0] * rx + f[4] * ry + f[12], f[1] * rx + f[5] * ry + f[13], f[2] * rx + f[6] * ry + f[14], ghost?.brake ? 0.9 * a * bright : 0, 1.1 * bright, 0.04 * bright, 0.03 * bright)
     glow.commit()
   }
 

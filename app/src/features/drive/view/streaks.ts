@@ -10,6 +10,8 @@ export class Streaks {
   readonly lines: THREE.LineSegments
   private readonly move = { value: new THREE.Vector3() }
   private readonly amount = { value: 0 }
+  /** At most this bright. */
+  most = 0.3
 
   constructor() {
     const seed = new Float32Array(N * 6)
@@ -55,6 +57,6 @@ export class Streaks {
     const cs = Math.cos(car.yaw)
     // An exposure of a fortieth of a second.
     this.move.value.set(sn * car.v - cs * car.vLat, 0, cs * car.v + sn * car.vLat).multiplyScalar(1 / 40)
-    this.amount.value = calm ? 0 : 0.30 * smoothstep(38, 86, Math.abs(car.v))
+    this.amount.value = calm ? 0 : this.most * smoothstep(38, 86, Math.abs(car.v))
   }
 }

@@ -103,6 +103,44 @@ describe.each([60, 120])('at %i Hz', (hz) => {
     expect(menuFrame(hz)).toEqual(['up'])
   })
 
+  it('d-pad down tries again while driving and moves in menus, never both, and is not carried from one to the other', () => {
+    input = createInput()
+    const p = fakePad(); connect(p); frame(hz)
+    press(p, BTN.DOWN)
+    const got: string[] = []
+    for (let i = 0; i < hz; i++) got.push(...frame(hz).a)
+    expect(got).toEqual(['again'])
+    // Still held as the menu opens: nothing until it is let go and pressed again.
+    for (let i = 0; i < hz; i++) expect(menuFrame(hz)).toEqual([])
+    press(p, BTN.DOWN, false); menuFrame(hz)
+    press(p, BTN.DOWN)
+    expect(menuFrame(hz)).toEqual(['down'])
+    expect(frame(hz).a).toEqual([])
+    press(p, BTN.DOWN, false); frame(hz)
+    p.axes[1] = 0.9 // the stick is not the button
+    expect([...frame(hz).a, ...frame(hz).a]).not.toContain('again')
+  })
+
+  it('G tries again while driving, and nothing in a menu', () => {
+    input = createInput()
+    menuFrame(hz)
+    key('KeyG'); key('KeyG', 'keyup')
+    expect(menuFrame(hz)).toEqual([])
+    frame(hz)
+    key('KeyG')
+    expect([...frame(hz).a, ...frame(hz).a]).toEqual(['again'])
+  })
+
+  it('forgets a switch left on and a gear change still waiting when the car is moved', () => {
+    input = createInput()
+    const p = fakePad(); connect(p); frame(hz)
+    press(p, BTN.TRIANGLE)
+    expect(frame(hz).c.drs).toBe(true)
+    key('KeyE'); key('KeyE', 'keyup')
+    input.forget()
+    expect(input.poll(1 / hz, 60)).toMatchObject({ drs: false, shiftUp: false })
+  })
+
   it('a corner held into the pause menu does not run through it', () => {
     input = createInput()
     const p = fakePad(); connect(p); frame(hz)

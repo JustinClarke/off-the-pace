@@ -43,6 +43,8 @@ export interface TrackModel {
   /** 1 where this stretch is a bridge over another part of the lap. */
   bridge: Float32Array
   pit: PitModel | null
+  /** Between the road and the wall is paving, not grass. */
+  paved?: true
 }
 
 export interface PitModel {
@@ -98,7 +100,12 @@ function resampleClosed(src: ArrayLike<number>, cols: number, step: number) {
 /** Measured road, metres each side of `centerline`, one value per centreline point. Without it the road is drawn ROAD_HALF wide. */
 export interface TrackWidths { left: number[]; right: number[] }
 
-export function buildTrack(t: TrackData, widths?: TrackWidths): TrackModel {
+/** A circuit on public roads. wall = metres from the edge of the road to the wall, at most. open: where there is more room. */
+export interface StreetRoad { wall: number; open?: { from: number; to: number; side: 'L' | 'R'; wall: number }[] }
+/** Metres over which a wall moves out to an opening, and back. */
+const OPEN_EASE = 15
+
+export function buildTrack(t: TrackData, widths?: TrackWidths, street?: StreetRoad): TrackModel {
   const src = widths
     ? widths.left.flatMap((l, i) => [t.centerline[i * 3], t.centerline[i * 3 + 1], t.centerline[i * 3 + 2], l, widths.right[i]])
     : t.centerline
@@ -199,6 +206,18 @@ export function buildTrack(t: TrackData, widths?: TrackWidths): TrackModel {
     const inside = Math.abs(kk[i]) > 1e-4 ? 0.88 / Math.abs(kk[i]) : 1e3
     halfL[i] = Math.min(widths ? r.out[3][i] : ROAD_HALF, kk[i] > 0 ? inside : 1e3)
     halfR[i] = Math.min(widths ? r.out[4][i] : ROAD_HALF, kk[i] < 0 ? inside : 1e3)
+    if (street) {
+      let wl = street.wall
+      let wr = street.wall
+      for (const o of street.open ?? []) {
+        const s = i * step
+        const w = street.wall + (o.wall - street.wall) * smoothstep(o.from, o.from + OPEN_EASE, s) * smoothstep(o.to, o.to - OPEN_EASE, s)
+        if (o.side === 'L') wl = Math.max(wl, w)
+        else wr = Math.max(wr, w)
+      }
+      vL[i] = Math.min(VERGE, halfL[i] + wl)
+      vR[i] = Math.min(VERGE, halfR[i] + wr)
+    }
     if (kk[i] > 0) vL[i] = Math.min(vL[i], inside)
     else vR[i] = Math.min(vR[i], inside)
     const rx = -Math.cos(yaw[i])
@@ -266,6 +285,7 @@ export function buildTrack(t: TrackData, widths?: TrackWidths): TrackModel {
     halfL: Float32Array.from(hl), halfR: Float32Array.from(hr),
     vergeL: settle(vL, hl, -1), vergeR: settle(vR, hr, 1),
     kerbL, kerbR, bridge: Float32Array.from(bridge),
+    ...(street && { paved: true as const }),
   }
 }
 

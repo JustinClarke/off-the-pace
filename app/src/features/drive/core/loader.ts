@@ -1,6 +1,7 @@
 // Fetches the time trial files and turns every failure into one of three plain cases.
 import { DATA_CDN_BASE } from '@/data/manifest'
 import { buildTrack } from '../../replay/onboard/track'
+import { streetOf } from './street'
 import { DRIVE_SCHEMA, type DriveIndex, type DriveTrackFile, type GhostFile, type LoadedTrack } from './types'
 
 export type DriveErrorKind = 'no-data' | 'offline' | 'bad-data'
@@ -61,7 +62,7 @@ export async function loadDriveTrack(raceId: string, signal?: AbortSignal): Prom
   need(points >= 16 && file.track.lengthM > 0, 'track.json has no road')
   need(file.widths?.left?.length === points && file.widths.right?.length === points, 'track.json widths do not match its road')
   need(file.ghosts?.length > 0, 'track.json has no rival laps')
-  return { file, model: buildTrack(file.track, file.widths) }
+  return { file, model: buildTrack(file.track, file.widths, streetOf(raceId)) }
 }
 
 export async function loadGhost(raceId: string, driver: string, signal?: AbortSignal): Promise<GhostFile> {

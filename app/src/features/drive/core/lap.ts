@@ -2,7 +2,7 @@
 //
 // `prog` is how far round the car is since it last started a lap, unwrapped: driving back over the line makes it negative,
 // so only a whole lap forwards can bring it to `length`. Nothing here looks at the wall clock.
-import { STEP, type CarSim } from './types'
+import { outside, STEP, type CarSim } from './types'
 import type { Trace } from './trace'
 
 export type TimedCar = Pick<CarSim, 's' | 'lat' | 'v' | 'throttle' | 'brake' | 'gear' | 'drsOpen' | 'wheels'>
@@ -113,7 +113,7 @@ export class LapTimer {
         this.record(car, before)
         ev |= STARTED
       }
-      if (this.valid && car.wheels[0] === 'verge' && car.wheels[1] === 'verge' && car.wheels[2] === 'verge' && car.wheels[3] === 'verge') ev |= this.spoil('off')
+      if (this.valid && outside(car.wheels[0]) && outside(car.wheels[1]) && outside(car.wheels[2]) && outside(car.wheels[3])) ev |= this.spoil('off')
     } else if (before < 0 && this.prog >= 0) {
       this.begin(this.crossing(before, d, 0), this.prog)
       this.record(car, before)

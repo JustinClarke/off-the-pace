@@ -19,6 +19,7 @@ export const BINDINGS: readonly Binding[] = [
   { does: 'Change camera', when: 'driving', playstation: 'L1', xbox: 'LB', keyboard: 'C' },
   { does: 'Back to the track', when: 'driving', playstation: 'Share', xbox: 'View', keyboard: 'T' },
   { does: 'Restart the lap', when: 'always', playstation: 'Touchpad click', xbox: 'Right stick click', keyboard: 'R' },
+  { does: 'Try that corner again', when: 'driving', playstation: 'D-pad down', xbox: 'D-pad down', keyboard: 'G' },
   { does: 'Pause', when: 'always', playstation: 'Options', xbox: 'Menu', keyboard: 'Esc or P' },
   { does: 'Move', when: 'menus', playstation: 'D-pad or left stick', xbox: 'D-pad or left stick', keyboard: 'Arrow keys' },
   { does: 'Select', when: 'menus', playstation: 'Cross', xbox: 'A', keyboard: 'Enter' },

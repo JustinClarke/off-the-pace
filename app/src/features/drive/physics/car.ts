@@ -179,7 +179,7 @@ export class Car implements CarPhysics {
     st[BUZZ] = (st[BUZZ] + Math.min(speed * 3.2, 200) * dt) % TAU
     let kerbs = 0
     for (let i = 0; i < 4; i++) {
-      if (car.wheels[i] === 'road') continue
+      if (car.wheels[i] === 'road' || car.wheels[i] === 'paving') continue
       const k = car.wheels[i] === 'kerb' ? 1 : 0.6
       kerbs += k
       load[i] *= 1 + p.kerbShake * k * Math.sin(st[BUZZ] + i * 1.9) * Math.min(1, speed / 15)
@@ -667,10 +667,10 @@ export class Car implements CarPhysics {
       let on: Surface = 'road'
       if (past > 0) {
         const kerb = this.wallAt(right ? m.kerbR : m.kerbL, s)
-        on = kerb > 0.12 && past < p.kerbWidth * kerb ? 'kerb' : 'verge'
+        on = kerb > 0.12 && past < p.kerbWidth * kerb ? 'kerb' : m.paved ? 'paving' : 'verge'
       }
       car.wheels[i] = on
-      this.ground[i] = on === 'road' ? 1 : on === 'kerb' ? p.kerbGrip : p.vergeGrip
+      this.ground[i] = on === 'road' || on === 'paving' ? 1 : on === 'kerb' ? p.kerbGrip : p.vergeGrip
       this.slow[i] = on === 'verge' ? p.vergeDrag : 0
     }
   }

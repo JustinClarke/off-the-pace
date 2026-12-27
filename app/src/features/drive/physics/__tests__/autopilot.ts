@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { blurClosed, clamp, mod, wrapAngle } from '../../../replay/onboard/math'
 import { buildTrack, newPathPoint, samplePath, sampleArray, type TrackModel } from '../../../replay/onboard/track'
+import { streetOf } from '../../core/street'
 import { STEP, type CarPhysics, type Controls, type DriveTrackFile, type GhostFile, type LoadedTrack } from '../../core/types'
 import type { CarSpec } from '../spec'
 
@@ -31,7 +32,7 @@ export function loadSuzuka(): { t: LoadedTrack; ghost: GhostFile | null; line: F
 /** Any exported track, by race id. Only where the drive export exists. */
 export function loadTrack(raceId: string): LoadedTrack {
   const f = JSON.parse(readFileSync(`${DATA}/drive/${raceId}/track.json`, 'utf8')) as DriveTrackFile
-  return { file: f, model: buildTrack(f.track, f.widths) }
+  return { file: f, model: buildTrack(f.track, f.widths, streetOf(raceId)) }
 }
 export const hasTrack = (raceId: string) => existsSync(`${DATA}/drive/${raceId}/track.json`)
 

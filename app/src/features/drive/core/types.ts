@@ -95,7 +95,8 @@ export interface Controls {
   shiftDown: boolean
 }
 
-export type Action = 'restart' | 'recover' | 'camera' | 'pause' | 'confirm' | 'back' | 'up' | 'down' | 'left' | 'right'
+/** again: try that corner again. Only ever sent while driving. */
+export type Action = 'restart' | 'again' | 'recover' | 'camera' | 'pause' | 'confirm' | 'back' | 'up' | 'down' | 'left' | 'right'
 
 export interface InputDevice { kind: 'pad' | 'keyboard'; label: string; family: 'playstation' | 'xbox' | 'other' }
 
@@ -109,6 +110,8 @@ export interface InputSource {
   /** 0..1 each. Silent where the browser or pad cannot. */
   rumble(strong: number, weak: number): void
   configure(s: InputSettings): void
+  /** The car was moved: DRS left on and gear changes still waiting were not meant for it. */
+  forget(): void
   dispose(): void
 }
 export interface InputSettings { sensitivity: number; deadZone: number; rumble: number }
@@ -118,7 +121,9 @@ export interface InputSettings { sensitivity: number; deadZone: number; rumble: 
 export interface Assists { traction: 'off' | 'low' | 'high'; abs: boolean; stability: boolean; autoGears: boolean; /** Brakes for corners the car would not make. Absent = off. */ brakeHelp?: boolean; /** Leans the steering towards the racing line; the player can always overrule it. Absent = off. */ steerHelp?: boolean }
 export const DEFAULT_ASSISTS: Assists = { traction: 'high', abs: true, stability: true, autoGears: true }
 
-export type Surface = 'road' | 'kerb' | 'verge'
+/** paving: beside a street circuit. It drives like road, but it is outside the track. */
+export type Surface = 'road' | 'kerb' | 'verge' | 'paving'
+export const outside = (w: Surface) => w === 'verge' || w === 'paving'
 
 /** One mutable object, updated in place: copy what you need to keep. */
 export interface CarSim {

@@ -24,6 +24,10 @@ export class Effects {
   readonly points: THREE.Points
   readonly marks: THREE.Mesh
   readonly uniforms = { uHalfH: { value: 450 } }
+  /** Colour of smoke and dust, and how much a spark hides what is behind it. A circuit in daylight changes them. */
+  readonly smoke: [number, number, number] = [0.56, 0.58, 0.61]
+  readonly dust: [number, number, number] = [0.36, 0.315, 0.265]
+  sparkCover = 0
   /** Live particles last frame. */
   alive = 0
   private readonly pos = new Float32Array(N * 3)
@@ -245,16 +249,16 @@ export class Effects {
         look[c] = b
         look[c + 1] = 0.78 * b
         look[c + 2] = 0.4 * b
-        look[c + 3] = 0
+        look[c + 3] = this.sparkCover * b
         continue
       }
       size[i] = this.girth[i] + Math.sqrt(t) * 2.7
       pos[k + 1] = Math.max(pos[k + 1], this.floor[i] + size[i] * 0.22)
       const a = this.power[i] * smoothstep(-0.04, 0.05, t) * (1 - t) ** 1.4
-      const dust = this.kind[i] === Kind.Dust
-      look[c] = a * (dust ? 0.36 : 0.56)
-      look[c + 1] = a * (dust ? 0.315 : 0.58)
-      look[c + 2] = a * (dust ? 0.265 : 0.61)
+      const tone = this.kind[i] === Kind.Dust ? this.dust : this.smoke
+      look[c] = a * tone[0]
+      look[c + 1] = a * tone[1]
+      look[c + 2] = a * tone[2]
       look[c + 3] = a
     }
     this.alive = alive

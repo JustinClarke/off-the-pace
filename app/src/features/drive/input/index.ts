@@ -5,6 +5,7 @@
 //   Menus and pause: call takeActions() only. Not calling poll() is how this module knows a menu is up: Cross then means confirm and
 //   does not also change gear on resume, held directions wait for a release, and rumble stops.
 //   Cross always gives 'confirm', Circle 'back', the d-pad and stick 'up'.. : ignore those five while driving.
+//   The d-pad's down gives 'again' while driving and 'down' in menus, never both. G gives 'again', and nothing in menus.
 //   Esc and Options always give 'pause': treat it as resume or back when no car is moving.
 //   DRS is a switch, not a hold: press to ask, press again or brake to cancel. A thumb can then still change gear.
 //   A pad that drops out makes the controls neutral and calls onDevice(): pause the game there.
@@ -36,7 +37,7 @@ const KEY_DIR: Record<string, Dir> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 }
 const KEY_ACTION: Record<string, Action> = {
-  KeyC: 'camera', KeyR: 'restart', KeyT: 'recover', Escape: 'pause', KeyP: 'pause', Enter: 'confirm', NumpadEnter: 'confirm', Backspace: 'back',
+  KeyC: 'camera', KeyR: 'restart', KeyG: 'again', KeyT: 'recover', Escape: 'pause', KeyP: 'pause', Enter: 'confirm', NumpadEnter: 'confirm', Backspace: 'back',
 }
 
 interface Pad {
@@ -87,7 +88,7 @@ export function createInput(settings: InputSettings = DEFAULT_INPUT, options: { 
 
   const now = () => performance.now()
   const push = (a: Action) => {
-    if (a === 'restart' || a === 'recover') drs = false
+    if (a === 'restart' || a === 'recover' || a === 'again') drs = false
     if (queue.length < MAX_QUEUE) queue.push(a)
   }
   const isDown = (a: string, b: string) => held.has(a) || held.has(b) || tap.has(a) || tap.has(b)
@@ -163,6 +164,7 @@ export function createInput(settings: InputSettings = DEFAULT_INPUT, options: { 
         if (i === BTN.CROSS) { if (!menu) ups++ }
         else if (i === BTN.SQUARE) { if (!menu) downs++ }
         else if (i === BTN.TRIANGLE) { if (!menu) drs = !drs }
+        else if (i === BTN.DOWN) { if (!menu) push('again') }
         else if (i === BTN.R3 && !p.reader.hasTouchpad) push('restart')
         if (i === BTN.TOUCHPAD && !p.reader.hasTouchpad) continue
         for (const [b, a] of PAD_ACTIONS) if (b === i) push(a)
@@ -207,11 +209,16 @@ export function createInput(settings: InputSettings = DEFAULT_INPUT, options: { 
   }
 
   function navigate() {
-    const dir = keyDir() ?? padDir()
+    const key = keyDir()
+    const dir = key ?? padDir()
     if (dir === null) { navDir = null; return }
     const t = now()
-    if (dir !== navDir) { navDir = dir; navNext = t + REPEAT_FIRST; push(dir) }
-    else if (menu && t >= navNext) { navNext = t + REPEAT_NEXT; push(dir) }
+    if (dir !== navDir) {
+      navDir = dir
+      navNext = t + REPEAT_FIRST
+      // While driving this button already means 'again'. It still counts as held, so a menu opening now waits for its release.
+      if (menu || key || dir !== 'down' || !pads.get(active)!.reader.state.down[BTN.DOWN]) push(dir)
+    } else if (menu && t >= navNext) { navNext = t + REPEAT_NEXT; push(dir) }
   }
 
   // ------------------------------------------------------------ keyboard
@@ -240,6 +247,7 @@ export function createInput(settings: InputSettings = DEFAULT_INPUT, options: { 
     const dir = KEY_DIR[c], act = KEY_ACTION[c]
     const gear = c === 'KeyE' || c === 'KeyQ'
     if (!dir && !act && !gear && c !== 'Space') return
+    if (menu && act === 'again') return
     e.preventDefault()
     if (e.repeat || held.has(c)) return
     held.add(c)
@@ -358,6 +366,10 @@ export function createInput(settings: InputSettings = DEFAULT_INPUT, options: { 
       rumble.set(strong * set.rumble, weak * set.rumble, now())
     },
     configure(s) { set = clean(s) },
+    forget() {
+      drs = false
+      ups = downs = 0
+    },
     dispose() {
       if (disposed) return
       disposed = true

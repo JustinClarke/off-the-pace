@@ -1,6 +1,6 @@
 // Menus from the pad and the keyboard alike: actions move the focus to the nearest control in that direction.
-import { useEffect, useRef, type RefObject } from 'react'
-import type { Action, InputSource } from '../core/types'
+import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import type { Action, InputDevice, InputSource } from '../core/types'
 
 type Dir = 'up' | 'down' | 'left' | 'right'
 export interface Box { left: number; right: number; top: number; bottom: number }
@@ -64,4 +64,9 @@ export function useMenu(root: RefObject<HTMLElement | null>, input: InputSource 
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
   }, [active, input, root])
+}
+
+/** The pad or keyboard in use, for naming its buttons. */
+export function useDevice(input: InputSource): InputDevice {
+  return useSyncExternalStore(useCallback((fn: () => void) => input.onDevice(fn), [input]), () => input.device())
 }

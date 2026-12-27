@@ -2,6 +2,7 @@
 // road or the pit lane, nothing over it, and nothing across the view from one part of a corner to the next.
 import { clamp, mod, smoothstep } from '../../replay/onboard/math'
 import { APRON, PIT_HALF, newPathPoint, sampleArray, samplePath, type TrackModel } from '../../replay/onboard/track'
+import type { Identity } from './identity'
 import type { LineModel } from './line'
 
 const CELL = 16
@@ -97,6 +98,8 @@ const key = (a: number, b: number) => (a + 5000) * 10007 + b + 5000
 export interface Placed { x: number; y: number; z: number; yaw: number; s: number; lat: number }
 export interface Tree { x: number; y: number; z: number; h: number; kind: number; tint: number }
 export interface WorldPlan {
+  /** The circuit's own look, if it has one. */
+  identity: Identity | null
   clear: Clearance
   masts: Placed[]
   stands: Placed[]
@@ -115,7 +118,7 @@ export const MAST_H = 24
 export const TREE_KINDS = 4
 const MOST_TREES = 7000
 
-export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt: (x: number, z: number) => number): WorldPlan {
+export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt: (x: number, z: number) => number, identity: Identity | null = null): WorldPlan {
   const clear = new Clearance(m)
   const rnd = randomFrom(seed)
   const p = newPathPoint()
@@ -129,7 +132,8 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
 
   const masts: Placed[] = []
   let side = 1
-  for (let s = 30; s < m.length - 25; s += 54) {
+  // A circuit lit by the sun, or by street lamps, has no floodlights.
+  for (let s = 30; identity?.lamps?.kind !== 'street' && s < m.length - 25; s += 54) {
     side = -side
     for (const q of [side, -side]) {
       const c = at(s, q, 4)
@@ -161,9 +165,10 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
     }
     stands.push(c)
   }
+  const auto = !identity || identity.stands === 'auto'
   const away = m.pit ? -m.pit.side : 1
-  for (let s = -250; s < 260; s += 20.6) stand(s, away)
-  for (const z of [...line.zones].sort((a, b) => b.drop - a.drop).slice(0, 9)) {
+  for (let s = -250; auto && s < 260; s += 20.6) stand(s, away)
+  for (const z of auto ? [...line.zones].sort((a, b) => b.drop - a.drop).slice(0, 9) : []) {
     const q = z.k > 0 ? 1 : -1
     for (let s = z.turnIn - 70; s < z.turnIn + 130; s += 20.6) stand(s, q)
   }
@@ -191,7 +196,8 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
     trees.push({ x, y: heightAt(x, z) - 0.4, z, h, kind, tint: rnd() })
   }
   // Lines of trees that follow the road, broken by gaps that let the sky and the next stretch through.
-  for (let s = 0; s < m.length; s += 5.5)
+  const woods = !identity || identity.woods
+  for (let s = 0; woods && s < m.length; s += 5.5)
     for (const q of [-1, 1]) {
       if (patchy(s / 95 + seed, q * 7.7) < 0.40) continue
       for (const [past, tall] of [[9, 6.5], [17, 10], [27, 13]]) {
@@ -206,7 +212,7 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
     x0 = Math.min(x0, m.x[i]); x1 = Math.max(x1, m.x[i]); z0 = Math.min(z0, m.z[i]); z1 = Math.max(z1, m.z[i])
   }
   const spread = Math.max(13, Math.sqrt(((x1 - x0 + 900) * (z1 - z0 + 900)) / 16000))
-  for (let x = x0 - 450; x < x1 + 450; x += spread)
+  for (let x = x0 - 450; woods && x < x1 + 450; x += spread)
     for (let z = z0 - 450; z < z1 + 450; z += spread) {
       if (trees.length >= MOST_TREES) break
       const wood = patchy(x / 150 + seed * 1.3, z / 150) * 0.7 + patchy(x / 47, z / 47 + seed) * 0.3
@@ -214,10 +220,39 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
     }
 
   // Tall fences where a car could leave fast and people stand behind: outside the bends, and along the start.
+  // All round a street circuit, stopping 3 m short of a tunnel's mouths.
+  const all = identity?.fence === 'all'
+  const under = (s: number) => identity?.tunnels?.some((t) => s > t.from - 3 && s < t.to + 3) ?? false
+  /**
+   * Would a fence on this wall stand inside another stretch's walls, or on the pit lane, at about the same height? Where
+   * one road runs high above another, each keeps its own.
+   */
+  const inAnotherRoad = (i: number, q: 1 | -1) => {
+    const lat = q * (q < 0 ? m.vergeL[i] : m.vergeR[i])
+    const x = m.x[i] - Math.cos(m.yaw[i]) * lat
+    const z = m.z[i] + Math.sin(m.yaw[i]) * lat
+    const skip = Math.round(40 / m.step)
+    for (let j = 0; j < m.n; j++) {
+      const apart = Math.abs(j - i)
+      if (Math.min(apart, m.n - apart) <= skip || Math.abs(m.y[j] - m.y[i]) > 5) continue
+      const dx = x - m.x[j]
+      const dz = z - m.z[j]
+      const right = -dx * Math.cos(m.yaw[j]) + dz * Math.sin(m.yaw[j]) > 0
+      if (Math.hypot(dx, dz) < (right ? m.vergeR[j] : m.vergeL[j]) - 0.3) return true
+    }
+    const p = m.pit
+    if (p) for (let j = 0; j < p.n; j++) if (Math.abs(p.y[j] - m.y[i]) < 5 && Math.hypot(x - p.x[j], z - p.z[j]) < PIT_HALF - 2) return true
+    return false
+  }
+
   const fence = (q: 1 | -1) => {
     const on = new Uint8Array(m.n)
     for (let i = 0; i < m.n; i++) {
       const s = i * m.step
+      if (all) {
+        if (!under(s) && !(m.bridge[i] > 0) && !inAnotherRoad(i, q)) on[i] = 1
+        continue
+      }
       const start = Math.min(s, m.length - s) < 330
       const outside = m.k[i] * q > 1 / 700
       const inside = m.k[i] * q < -1 / 900
@@ -239,7 +274,7 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
 
   const gravel = (q: 1 | -1) => {
     const g = new Float32Array(m.n)
-    for (const b of line.bends) {
+    for (const b of identity && !identity.gravel ? [] : line.bends) {
       if (b.grade < 2 || Math.sign(b.k) !== q) continue
       for (let d = -25; d < 110; d += m.step) {
         const i = Math.round(mod(b.turnIn + d, m.length) / m.step) % m.n
@@ -248,7 +283,7 @@ export function planWorld(m: TrackModel, line: LineModel, seed: number, heightAt
     }
     return g
   }
-  return { clear, masts, stands, posts, trees, fenceL: fence(-1), fenceR: fence(1), gravelL: gravel(-1), gravelR: gravel(1) }
+  return { identity, clear, masts, stands, posts, trees, fenceL: fence(-1), fenceR: fence(1), gravelL: gravel(-1), gravelR: gravel(1) }
 }
 
 /** 0..1 at each track sample: how much floodlight falls on the road there. */

@@ -5,6 +5,7 @@ import { mod, wrapAngle } from '../../replay/onboard/math'
 import { newPathPoint, sampleArray, samplePath, type TrackModel } from '../../replay/onboard/track'
 import { DUSK_GLSL, type DuskUniforms } from './dusk'
 import { worldAt } from './ground'
+import type { Identity } from './identity'
 import type { LineModel } from './line'
 
 const COLS = 4
@@ -71,7 +72,7 @@ export class Signs {
   private readonly canvas = document.createElement('canvas')
   private readonly tex: THREE.CanvasTexture
 
-  constructor(private readonly m: TrackModel, private line: LineModel, u: DuskUniforms) {
+  constructor(private readonly m: TrackModel, private line: LineModel, u: DuskUniforms, private readonly look?: Identity['boards']) {
     this.canvas.width = CW * COLS
     this.canvas.height = CH * ROWS
     this.draw()
@@ -94,10 +95,15 @@ export class Signs {
         }`,
     }))
     this.mesh.matrixAutoUpdate = false
+    if (look) {
+      // Behind the wall, so behind the fence: drawn after it, or its mesh veils them.
+      ;(this.mesh.material as THREE.ShaderMaterial).transparent = true
+      this.mesh.renderOrder = 2
+    }
   }
 
   private build() {
-    const { m, line } = this
+    const { m, line, look } = this
     const pos: number[] = []
     const uv: number[] = []
     const index: number[] = []
@@ -126,20 +132,25 @@ export class Signs {
     for (const b of planBrakeBoards(m, line)) {
       const half = sampleArray(m, b.side < 0 ? m.halfL : m.halfR, b.s)
       const verge = sampleArray(m, b.side < 0 ? m.vergeL : m.vergeR, b.s)
-      worldAt(m, b.s, b.side * Math.max(half + 2.1, Math.min(half + 3.9, verge - 1.75)), p)
+      const lat = look ? verge + look.brakePast : Math.max(half + 2.1, Math.min(half + 3.9, verge - 1.75))
+      worldAt(m, b.s, b.side * lat, p)
       const yaw = p.yaw + b.side * 0.1
-      panel(DISTANCES.indexOf(b.metres as (typeof DISTANCES)[number]), p.x, p.y + 0.8, p.z, yaw, 3.2, 1.6, p.y - 0.5)
+      const [w, h] = look?.brake ?? [3.2, 1.6]
+      panel(DISTANCES.indexOf(b.metres as (typeof DISTANCES)[number]), p.x, p.y + (look?.brakeFoot ?? 0.8), p.z, yaw, w, h, p.y - 0.5)
     }
     const spots = planCornerBoards(m, line)
     line.bends.slice(0, COLS * (ROWS - 1)).forEach((b, i) => {
       const { s, side } = spots[i]
       const verge = sampleArray(m, side < 0 ? m.vergeL : m.vergeR, s)
-      worldAt(m, s, side * (verge + 0.9), p)
+      // Under a roof there is less room.
+      const small = look?.small && s > look.small.from && s < look.small.to ? look.small : null
+      worldAt(m, s, side * (verge + (small?.past ?? look?.cornerPast ?? 0.9)), p)
       samplePath(m, b.turnIn - 60, q)
       // Square to whoever is arriving.
       const yaw = Math.atan2(p.x - q.x, p.z - q.z)
       const face = q.yaw + wrapAngle(yaw - q.yaw)
-      panel(COLS + i, p.x, p.y + 1.85, p.z, face, 6, 3, p.y - 2, true)
+      const [w, h] = small?.size ?? look?.corner ?? [6, 3]
+      panel(COLS + i, p.x, look ? samplePath(m, s, q).y + look.cornerFoot : p.y + 1.85, p.z, face, w, h, p.y - 2, true)
     })
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

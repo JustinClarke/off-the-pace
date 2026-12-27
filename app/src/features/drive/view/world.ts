@@ -2,7 +2,9 @@
 // instanced draw, and the ground under them. All invented; none of it is a likeness of the real place.
 import * as THREE from 'three'
 import type { TrackModel } from '../../replay/onboard/track'
+import { glslColour } from './day'
 import { DUSK_GLSL, NOISE_GLSL, dusk, type DuskUniforms } from './dusk'
+import type { Identity } from './identity'
 import { MAST_H, STAND, TREE_KINDS, randomFrom, type Clearance, type Placed, type Tree } from './plan'
 
 const OUT = /* glsl */ `
@@ -401,7 +403,7 @@ export function paintGround(ground: THREE.Mesh, u: DuskUniforms, shade: Float32A
 }
 
 /** Where the road stands high above the ground (Monaco, Spa) the replay's bank ends in the air. Carry it down as a stone wall. */
-export function buildBanks(m: TrackModel, u: DuskUniforms, heightAt: (x: number, z: number) => number, clear: Clearance): THREE.Mesh | null {
+export function buildBanks(m: TrackModel, u: DuskUniforms, heightAt: (x: number, z: number) => number, clear: Clearance, look?: Identity['bank']): THREE.Mesh | null {
   const pos: number[] = []
   const at: number[] = []
   const index: number[] = []
@@ -421,7 +423,9 @@ export function buildBanks(m: TrackModel, u: DuskUniforms, heightAt: (x: number,
       }
       const v = pos.length / 3
       pos.push(x, m.y[i] - 5.6, z, x, foot - 2, z)
-      at.push(q * m.step, m.y[i] - 5.6, q * m.step, foot - 2)
+      // With arches, the height is told as metres below the top of the wall.
+      const top = look?.arches ? m.y[i] - 5.6 : 0
+      at.push(q * m.step, m.y[i] - 5.6 - top, q * m.step, foot - 2 - top)
       if (prev >= 0) index.push(prev, prev + 1, v, prev + 1, v + 1, v)
       prev = v
     }
@@ -432,7 +436,7 @@ export function buildBanks(m: TrackModel, u: DuskUniforms, heightAt: (x: number,
   g.setAttribute('uv', new THREE.Float32BufferAttribute(at, 2))
   g.setIndex(index)
   g.computeVertexNormals()
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+  const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { ...u },
     vertexShader: /* glsl */ `
@@ -453,9 +457,32 @@ export function buildBanks(m: TrackModel, u: DuskUniforms, heightAt: (x: number,
         gl_FragColor = vec4(fogged(c * daylight(n), vDist), 1.0);
         ${OUT}
       }`,
-  }))
+  })
+  if (look) material.fragmentShader = bankShader(material.fragmentShader, look).text
+  const mesh = new THREE.Mesh(g, material)
   mesh.matrixAutoUpdate = false
   return mesh
+}
+
+/** Another stone, other courses, and blind arches under the top three metres. */
+export function bankShader(src: string, look: NonNullable<Identity['bank']>): { text: string; missing: string[] } {
+  const missing: string[] = []
+  let text = src
+  const swap = (a: string, b: string) => {
+    if (!text.includes(a)) missing.push(a)
+    text = text.replace(a, () => b)
+  }
+  const h = look.course.toFixed(2)
+  swap('float row = floor(vU.y / 0.7);', `float row = floor(vU.y / ${h});`)
+  swap('mod(row, 2.0), vU.y / 0.7);', `mod(row, 2.0), vU.y / ${h});`)
+  swap('vec3 c = vec3(0.135, 0.125, 0.112) * (0.8 + 0.4 * hash(floor(q))) * (1.0 - 0.5 * gap);', `vec3 c = ${glslColour(look.colour, 0.75)} * (0.93 + 0.14 * hash(floor(q))) * (1.0 - 0.15 * gap);${!look.arches ? '' : /* glsl */ `
+        // Plain masonry, with a shallow blind arch now and then.
+        float ax = (fract(vU.x / 24.0) - 0.5) * 24.0, deep = -vU.y - 3.0 - (2.5 - sqrt(max(6.25 - ax * ax, 0.0)));
+        float aw = max(fwidth(ax), 1e-3), ah = max(fwidth(vU.y), 1e-3);
+        float arch = (1.0 - smoothstep(2.5 - aw, 2.5 + aw, abs(ax))) * smoothstep(-ah, ah, deep) * (1.0 - smoothstep(9.0 - ah, 9.0 + ah, -vU.y));
+        float rim = (1.0 - smoothstep(2.9 - aw, 2.9 + aw, abs(ax))) * smoothstep(-ah, ah, deep + 0.4) * (1.0 - smoothstep(9.0 - ah, 9.0 + ah, -vU.y)) * (1.0 - arch);
+        c = mix(c * (1.0 + 0.14 * rim), c * 0.74, arch);`}`)
+  return { text, missing }
 }
 
 // --- Start gantry ---------------------------------------------------------------------------------------------------

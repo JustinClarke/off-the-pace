@@ -54,7 +54,7 @@ export default function DrivePage() {
     const asked = params.get('driver')?.toUpperCase()
     return asked === 'ME' ? { mode: 'best', driver: null } : asked ? { mode: 'driver', driver: asked } : loadChase()
   })
-  const [run, setRun] = useState<{ start: Reference; driver: Driver | null } | null>(null)
+  const [run, setRun] = useState<{ start: Reference; driver: Driver | null; corner: string | null } | null>(null)
   const start = useRef<{ track: LoadedTrack; ready: Promise<Reference> } | null>(null)
   const drivers = useRef(new Map<string, Driver>())
   const [busy, setBusy] = useState(false)
@@ -117,14 +117,14 @@ export default function DrivePage() {
     return d
   }, [raceId, track])
 
-  const drive = async (code: string) => {
+  const drive = async (code: string, corner: string | null = null) => {
     if (!track || busy) return
     setBusy(true)
     setProblem(null)
     try {
       const [ref, driver] = await Promise.all([starting(track), chase.mode === 'driver' ? loadDriver(code) : null, loadRun()])
       if (chase.mode === 'driver') setChase({ mode: 'driver', driver: code })
-      setRun({ start: ref, driver })
+      setRun({ start: ref, driver, corner })
     } catch (e) {
       console.warn(e)
       setProblem(chase.mode !== 'driver' ? 'The drive could not be fetched. Check your connection and try again.' : kindOf(e) === 'no-data' ? 'This lap is not available. Pick another driver, or chase your own best.' : 'That lap could not be fetched. Try again, or chase your own best.')
@@ -141,8 +141,8 @@ export default function DrivePage() {
   if (run) {
     return (
       <Suspense fallback={<Loading />}>
-        <Run key={runs} track={track!} input={input} start={run.start} mode={chase.mode} driver={run.driver} loadDriver={loadDriver} onChase={pickChase} assists={assists} settings={settings} onSettings={change} onAssists={pickAssists}
-          onLeave={() => setRun(null)} onRetry={() => setRuns((n) => n + 1)} />
+        <Run key={runs} track={track!} input={input} start={run.start} mode={chase.mode} driver={run.driver} corner={run.corner} loadDriver={loadDriver} onChase={pickChase} assists={assists} settings={settings} onSettings={change} onAssists={pickAssists}
+          onLeave={() => setRun(null)} onRetry={(corner, driver) => { setRun({ ...run, corner, driver }); setRuns((n) => n + 1) }} />
       </Suspense>
     )
   }

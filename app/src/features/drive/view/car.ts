@@ -57,6 +57,8 @@ export class PlayerCar {
   private readonly m2 = new THREE.Matrix4()
   private pitch = 0
   private roll = 0
+  /** Metres the patch under the car is thrown away from the sun. */
+  readonly shadow = new THREE.Vector3()
 
   constructor(look: CarLook, private readonly track: TrackModel) {
     this.fleet = new Fleet([look])
@@ -112,7 +114,11 @@ export class PlayerCar {
     this.fleet.update(this.cars, this.rings, 0, cam, true, 0)
 
     this.m1.makeScale(8.6, 1, 5.2).setPosition(0, 0.02, 0)
-    this.blob.setMatrixAt(0, this.m2.multiplyMatrices(frame, this.m1))
+    this.m2.multiplyMatrices(frame, this.m1)
+    const at = this.m2.elements
+    at[12] += this.shadow.x
+    at[14] += this.shadow.z
+    this.blob.setMatrixAt(0, this.m2)
     // A plain shadow: at this distance the replay's spill of paint reads as a light under the car.
     this.blob.setColorAt(0, BLACK)
     this.fleet.frames[0].copy(frame)

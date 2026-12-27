@@ -8,6 +8,8 @@ import { FOG_GLSL, type Road } from '../../replay/onboard/road'
 import type { TrackModel } from '../../replay/onboard/track'
 import { DUSK_GLSL, type DuskUniforms } from './dusk'
 import type { CoachLive, CoachPaint } from './coachLine'
+import type { Identity } from './identity'
+import { glslColour } from './day'
 import type { LineModel } from './line'
 
 /**
@@ -139,11 +141,51 @@ ${COACH_GLSL}
   ['  c *= 0.82 + 0.5 * clamp(dot(normalize(vN), normalize(vec3(0.35, 0.7, -0.25))) - 0.55, 0.0, 1.0);', '  c *= vec3(0.80, 0.79, 0.86) + vec3(0.62, 0.60, 0.53) * lamp;'],
 ]
 
+const from = (start: string) => SWAPS.find(([f]) => f.startsWith(start))![1]
+
+type Paved = NonNullable<Identity['verge']>
+
+/**
+ * A street circuit: between road and wall the same tarmac, unrubbered, then a kerbstone and a paving slab at the foot of the
+ * wall; stone beyond it. The wall's distance comes in the two channels other circuits use for gravel. Applied after SWAPS.
+ */
+export function pavedSwaps(p: Paved): [string, string][] {
+  // Albedo a little under the colour asked for: the sun gives more than one.
+  const c = (hex: string) => glslColour(hex, 0.8)
+  const spans = (p.brick?.spans ?? []).map((q) => {
+    const along = q.from <= q.to ? `(s > ${q.from.toFixed(1)} && s < ${q.to.toFixed(1)})` : `(s > ${q.from.toFixed(1)} || s < ${q.to.toFixed(1)})`
+    return q.side === 'both' ? along : `(lat ${q.side === 'L' ? '<' : '>'} 0.0 && ${along})`
+  })
+  const brick = !p.brick || !spans.length ? '' : /* glsl */ `
+    if (${spans.join(' || ')}) {
+      vec2 bq = vec2(s / 0.22 + 0.5 * mod(floor(lat / 0.11), 2.0), lat / 0.11);
+      vec2 be = abs(fract(bq) - 0.5), bw = max(fwidth(bq), 1e-4);
+      float joint = max(smoothstep(0.47 - bw.x, 0.47, be.x), smoothstep(0.42 - bw.y, 0.42, be.y)) * (1.0 - smoothstep(15.0, 25.0, vDist));
+      grass = ${c(p.brick.colour)} * (1.0 + (hash(floor(bq)) - 0.5) * 0.45 * (1.0 - smoothstep(15.0, 25.0, vDist))) * (1.0 - 0.35 * joint);
+    }`
+  return [
+    [from('vec3 grass = '), /* glsl */ `vec3 grass = vec3(0.0);
+  if (d > halfW - fl) {
+    float wall = uPit > 0.5 ? 99.0 : (lat < 0.0 ? near4.r : near4.g) * 20.0;
+    float speck = noise(vec2(s * 0.9, lat * 13.0)) - 0.5;
+    grass = ${c(p.asphalt)} * (1.0 + speck * 0.4 * exp(-fl * 12.0) + (noise(vec2(s * 0.07, lat * 0.9)) - 0.5) * 0.18);
+    float slabJoint = (1.0 - band(abs(fract(s / 2.0) - 0.5) * 2.0, 0.0, 0.98, fs)) * exp(-vDist / 90.0);
+    float stoneJoint = (1.0 - band(abs(fract(s) - 0.5), 0.0, 0.49, fs)) * exp(-vDist / 90.0);
+    vec3 kerbstone = ${c(p.kerbstone)} * (1.0 - 0.45 * stoneJoint);
+    vec3 slab = ${c(p.slab)} * (1.0 - 0.4 * slabJoint) * (1.0 + speck * 0.2 * exp(-fl * 12.0));
+    float toWall = wall - d;
+    grass = mix(grass, kerbstone, 1.0 - smoothstep(${(2 * p.foot).toFixed(2)} - fl * 0.5, ${(2 * p.foot).toFixed(2)} + fl * 0.5, toWall));
+    grass = mix(grass, slab, 1.0 - smoothstep(${p.foot.toFixed(2)} - fl * 0.5, ${p.foot.toFixed(2)} + fl * 0.5, toWall));${brick}
+    grass = mix(grass, ${c(p.skirt)} * (0.9 + 0.2 * noise(vec2(s * 0.6, lat * 2.0))), 1.0 - smoothstep(-fl * 0.5, fl * 0.5, toWall));`],
+    [from('grass *= 1.0 + 0.35'), '}'],
+  ]
+}
+
 /** Returns the new text, and any line that was not found. */
-export function driveShader(src: string): { text: string; missing: string[] } {
+export function driveShader(src: string, paved?: Paved): { text: string; missing: string[] } {
   const missing: string[] = []
   let text = src
-  for (const [from, to] of SWAPS) {
+  for (const [from, to] of paved ? [...SWAPS, ...pavedSwaps(paved)] : SWAPS) {
     if (!text.includes(from)) missing.push(from)
     // A function, so `$` in a replacement means nothing special.
     text = text.replace(from, () => to)
@@ -203,12 +245,12 @@ export class RoadPaint {
     uGate: { value: new THREE.Vector4() },
   }
 
-  constructor(road: Road, private readonly m: TrackModel, line: LineModel, u: DuskUniforms, private readonly side: THREE.DataTexture) {
+  constructor(road: Road, private readonly m: TrackModel, line: LineModel, u: DuskUniforms, private readonly side: THREE.DataTexture, paved?: Paved) {
     this.tex = strip(m, (i, c) => (c === 0 ? line.lat[i] : c === 1 ? line.v[i] : 0))
     this.plan = strip(m, () => 0)
     for (const o of road.group.children) {
       const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial
-      const { text, missing } = driveShader(mat.fragmentShader)
+      const { text, missing } = driveShader(mat.fragmentShader, paved)
       if (missing.length) console.warn('The road shader has changed; some of the driving paint is missing', missing)
       mat.fragmentShader = text
       Object.assign(mat.uniforms, u)

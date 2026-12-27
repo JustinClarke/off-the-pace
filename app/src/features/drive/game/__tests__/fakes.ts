@@ -69,7 +69,7 @@ export function hands() {
     device: () => ({ kind: 'pad', label: 'Test', family: 'playstation' }),
     onDevice: () => () => {},
     rumble(a, b) { rumbles.push([a, b]) },
-    configure() {}, dispose() {},
+    configure() {}, dispose() {}, forget() { log.push('forget') },
   }
   return { c, input, log, rumbles, press: (...a: Action[]) => { actions.push(...a) } }
 }
